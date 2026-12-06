@@ -122,8 +122,6 @@ Switching to FULL shows a one-off hint at the top of the screen: `filled = LIVE,
 | `F5` | cursor rescue: re-applies the game's own custom cursor and forces it visible |
 | `F6` | toggle the whole HUD (counters keep running) |
 
-Key conflicts were checked against the game's input map: `0`–`9`, `m`, `u`, `y`, `h`, `k` are bound, none of `F1`–`F12` are, so the function keys are safe. `M` was not used because `m` is taken.
-
 The mode is persisted to `shell_hud_config.cfg`. The remaining `F` uses in NEXT mode are reset to 3 at the start of every multiplayer match.
 
 ---

@@ -1,8 +1,14 @@
 # ShellHUD — 恶魔轮盘赌弹仓统计 / 顺序揭示
 
+![License](https://img.shields.io/badge/license-GPL--3.0-blue)
+![Version](https://img.shields.io/badge/version-1.0.0-green)
+![Game](https://img.shields.io/badge/Buckshot%20Roulette-2.2.0.6-lightgrey)
+
 适用版本：Buckshot Roulette **v2.2.0.6**（Steam / Windows）
 引擎：Godot 4.1.1　｜　不修改 exe、不修改存档、不打包资源
 协议：**GPL-3.0**　｜　非官方作品，与游戏开发者无任何关联
+
+简体中文　｜　[English](README.en.md)
 
 ---
 
@@ -42,7 +48,8 @@ Buckshot Roulette_windows\
    ├─ install.cmd           安装：自动写 override.cfg
    ├─ uninstall.cmd         卸载：自动删 override.cfg
    ├─ LICENSE               GPL-3.0 全文
-   └─ README.md             本文件
+   ├─ README.md             本文件（中文）
+   └─ README.en.md          英文版
 ```
 
 **安装**：把 `ShellHUD` 文件夹放到 `Buckshot Roulette_windows\` 里（或放在游戏根目录 `Buckshot Roulette\` 下也行），双击文件夹里的 `install.cmd`，提示 `[OK] 安装完成` 就好了。
@@ -195,13 +202,6 @@ Buckshot Roulette_windows\
 
 ---
 
-## English summary
+## English
 
-ShellHUD is an **unofficial, fan-made** HUD overlay for *Buckshot Roulette* (v2.2.0.6, Steam/Windows). It shows the remaining live/blank shells in the chamber, cumulative shot statistics, and — depending on mode — the next shell or the whole sequence. It reads game memory read-only and never modifies game files, saves, or resources.
-
-It is **not affiliated with, endorsed by, or authorized by** the game's developer or publisher. It contains **no game assets and no decompiled game code**; a legitimately purchased copy of the game is required.
-
-Licensed under the **GNU General Public License v3.0** (`GPL-3.0-only`). If you distribute a modified version, you must release the complete corresponding source under the same license and keep the original notices. See [`LICENSE`](LICENSE).
-
-**Use entirely at your own risk**, including the risk of crashes, save corruption, anti-cheat or platform action, and account restrictions. In multiplayer, please only use it with the informed consent of the other players at the table — using it to gain an advantage over strangers is contrary to the project's purpose. Provided "as is", without warranty of any kind.
-
+见 [README.en.md](README.en.md)（完整英文版，含同样的免责声明与协议说明）。

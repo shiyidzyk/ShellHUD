@@ -1,0 +1,10 @@
+# 运行时自动生成，不入库
+shell_hud_config.cfg
+shell_hud_debug.log
+*.log
+
+# install.cmd 生成在游戏目录，不在本文件夹；万一误生成也忽略
+override.cfg
+
+# 打包产物
+*.zip

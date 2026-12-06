@@ -1,0 +1,105 @@
+name: Bug 报告
+description: HUD 不显示、数字不对、崩溃或与预期不符
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **提交前请先确认**：你已经读过 [README](https://github.com/shiyidzyk/ShellHUD#readme) 的安装步骤与〈已知限制〉。
+
+        这个模组是**非官方作品**，与游戏开发者无关。请在报告里**不要**粘贴游戏本体、破解文件、激活工具的下载地址或截图，此类 Issue 会被直接关闭。
+
+  - type: input
+    id: game-version
+    attributes:
+      label: 游戏版本
+      description: 主菜单右下角或 Steam 属性里能看到。本项目适配 2.2.0.6。
+      placeholder: "2.2.0.6"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: session
+    attributes:
+      label: 当时是什么对局
+      options:
+        - 单机
+        - 多人（我是房主）
+        - 多人（我是客机）
+        - 还没进对局 / 在主菜单
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: HUD 模式
+      options:
+        - OFF（F8）
+        - PROB 概率（F9）
+        - NEXT 单发（F10）
+        - FULL 全序列（F11）
+        - 记不清 / 一直在切
+    validations:
+      required: true
+
+  - type: input
+    id: language
+    attributes:
+      label: 游戏语言
+      description: 游戏设置里选的界面语言，例如 简体中文 / English / 日本語。HUD 会跟随它切换。
+      placeholder: "简体中文"
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 现象
+      description: 具体看到什么。数字不对的话，请写出"显示的是 X，实际应该是 Y"。
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从启动游戏开始，按顺序写。能稳定复现的步骤最有价值。
+      placeholder: |
+        1. 启动游戏，进入单机
+        2. 第 1 回合装填后按 F9
+        3. 使用啤酒退掉一发
+        4. 累计行的"啤酒"没有 +1
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: 日志
+      description: 打开 `ShellHUD\shell_hud_debug.log`，把**末尾 30 行左右**粘贴到这里。如果里面有 `UNSUPPORTED structure` 那一行，务必一并贴上。
+      render: text
+      placeholder: "14:23:13 | version mod=1.0.0 engine=4.1.1-stable (custom_build) tested_game=2.2.0.6 ..."
+    validations:
+      required: true
+
+  - type: input
+    id: other-mods
+    attributes:
+      label: 是否装了其它模组
+      description: 有的话写名字。多个 autoload 模组可能互相覆盖 `override.cfg`。
+      placeholder: "没有 / 装了 XXX"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 我使用的是正版游戏
+          required: true
+        - label: 我读过 README 的免责声明，并理解使用模组的风险由我自己承担
+          required: true
+        - label: 我贴的日志里没有包含个人信息（用户名、完整系统路径等），如有已自行打码
+          required: true

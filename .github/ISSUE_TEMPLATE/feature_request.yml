@@ -1,0 +1,52 @@
+name: 功能建议
+description: 想要新的统计项、新的显示方式或新的适配
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提之前建议先看一眼 [README](https://github.com/shiyidzyk/ShellHUD#readme) 的〈已知限制〉和〈多人模式〉两节——有一部分"看起来该有但没有"的功能，是游戏本身不给客机那些数据，不是模组没做。
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你想要什么
+      description: 一两句话说清目标，不用写实现方案。
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: 什么场景下需要
+      description: 举个例子说明现在的做法哪里别扭。
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 涉及哪种对局
+      options:
+        - 单机
+        - 多人房主
+        - 多人客机
+        - 都涉及
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternative
+    attributes:
+      label: 你现在的替代做法
+      description: 可选。比如"手动记在纸上"、"自己数剩余实弹"。
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: 确认
+      options:
+        - label: 这个功能不会让多人客机拿到游戏没有公开的信息（那类需求不会实现）
+          required: true

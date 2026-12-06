@@ -10,6 +10,11 @@ extends Node
 
 const CFG_NAME := "shell_hud_config.cfg"
 const LOG_NAME := "shell_hud_debug.log"
+
+# 版本标记：游戏更新导致内部结构变化时，用这套常量把差异写进日志
+const MOD_VERSION := "1.0.0"
+const TESTED_GAME := "2.2.0.6"
+const TESTED_ENGINE := "4.1.1"
 var data_dir: String = "user://"
 
 enum Mode { OFF = 0, PROB = 1, NEXT = 2, FULL = 3 }
@@ -324,8 +329,34 @@ const MP_CUM := {
 	"EE": "LASK %dP/%dT   SINA %d   VASTANE %d   INV %d   ÕLU %d",
 }
 
+# 结构不匹配时的提示（%s 是适配的游戏版本号）
+const MP_UNSUP := {
+	"EN": "GAME STRUCTURE CHANGED - HUD MAY FAIL (BUILT FOR v%s)",
+	"ZHS": "游戏结构已变，HUD 可能失效（适配 v%s）",
+	"ZHT": "遊戲結構已變，HUD 可能失效（適配 v%s）",
+	"JA": "構造が変更されました（v%s 対応）",
+	"KO": "게임 구조가 변경되었습니다 (v%s 대응)",
+	"RU": "СТРУКТУРА ИЗМЕНИЛАСЬ (СБОРКА ДЛЯ v%s)",
+	"UA": "СТРУКТУРА ЗМІНИЛАСЯ (ЗБІРКА ДЛЯ v%s)",
+	"PL": "ZMIENIONA STRUKTURA GRY (DLA v%s)",
+	"DE": "STRUKTUR GEÄNDERT (FÜR v%s GEBAUT)",
+	"FR": "STRUCTURE MODIFIÉE (POUR v%s)",
+	"IT": "STRUTTURA CAMBIATA (PER v%s)",
+	"ES": "ESTRUCTURA CAMBIADA (PARA v%s)",
+	"ES LATAM": "ESTRUCTURA CAMBIADA (PARA v%s)",
+	"PT": "ESTRUTURA MUDOU (PARA v%s)",
+	"TR": "YAPI DEĞİŞTİ (v%s İÇİN)",
+	"EE": "STRUKTUUR MUUTUNUD (v%s JAOKS)",
+}
+
 var lang_code: String = ""
 var L: Dictionary = L10N["ZHS"]
+
+# 结构自检：游戏更新把字段改名后，明确报错而不是静默不显示
+var ver_broken: bool = false
+var ver_broken_reason: String = ""
+var struct_probe_cd: float = 0.0
+var struct_strikes: int = 0
 
 var mode: int = Mode.PROB
 var mp_mode: bool = false
@@ -416,7 +447,23 @@ func _ready() -> void:
 	_build_ui()
 	_check_conflicts()
 	print("[ShellHUD] loaded, mode=", mode, " lang=", lang_code)
+	_log_versions()
 	_ready_font_probe()
+
+func _engine_str() -> String:
+	var v := Engine.get_version_info()
+	var s := str(v.get("string", ""))
+	if s != "":
+		return s
+	return "%d.%d.%d" % [int(v.get("major", 0)), int(v.get("minor", 0)), int(v.get("patch", 0))]
+
+func _log_versions() -> void:
+	var es := _engine_str()
+	print("[ShellHUD] mod=", MOD_VERSION, " engine=", es, " tested_game=", TESTED_GAME)
+	_dbg("version mod=%s engine=%s tested_game=%s tested_engine=%s" % [MOD_VERSION, es, TESTED_GAME, TESTED_ENGINE])
+	var v := Engine.get_version_info()
+	if int(v.get("major", 0)) != 4 or int(v.get("minor", 0)) != 1:
+		_dbg("WARN engine %s differs from tested %s" % [es, TESTED_ENGINE])
 
 func _ready_font_probe() -> void:
 	await get_tree().process_frame
@@ -537,6 +584,7 @@ func _sync_lang() -> void:
 	d["mpnope"] = str(MP_NOPE.get(canon, MP_NOPE["EN"]))
 	d["cum_mp"] = str(MP_CUM.get(canon, MP_CUM["EN"]))
 	d["unk"] = str(MP_UNK.get(canon, MP_UNK["EN"]))
+	d["unsup"] = str(MP_UNSUP.get(canon, MP_UNSUP["EN"]))
 	L = d
 	hud_font = null
 	font_tmp = null
@@ -788,6 +836,61 @@ func _find_script(n: Node, suffix: String) -> Node:
 func _has_mp(n: Node) -> bool:
 	return _find_script(n, "MP_GameStateManager.gd") != null
 
+# 按文件名片段找节点（结构自检用，比 _find_script 宽松）
+func _find_script_part(n: Node, part: String) -> Node:
+	if n == null:
+		return null
+	var sp := _script_path(n)
+	if sp != "" and sp.contains(part):
+		return n
+	for c in n.get_children():
+		var r := _find_script_part(c, part)
+		if r != null:
+			return r
+	return null
+
+func _has_field(n: Node, f: String) -> bool:
+	if n == null or not is_instance_valid(n):
+		return false
+	return n.get(f) != null
+
+# 每 2 秒扫一次：游戏对象还在、但我们认识的字段没了 —— 说明游戏更新改了内部结构
+# 连续 3 次判定才报警，避免场景切换的中间态误报
+func _probe_structure() -> void:
+	if ver_broken or get_tree() == null:
+		return
+	if _now() < struct_probe_cd:
+		return
+	struct_probe_cd = _now() + 2.0
+	var root := get_tree().root
+	var reason := ""
+	var sp := _find_script(root, "ShellSpawner.gd")
+	var mp := _find_script(root, "MP_GameStateManager.gd")
+	if sp != null and not _has_field(sp, "sequenceArray"):
+		reason = "ShellSpawner.sequenceArray missing"
+	elif mp != null and not _has_field(mp, "MAIN_active_sequence_dict"):
+		reason = "MP_GameStateManager.MAIN_active_sequence_dict missing"
+	elif sp == null and mp == null:
+		var beacon := _find_script_part(root, "RoundManager")
+		if beacon != null:
+			reason = "RoundManager unusable: " + _script_path(beacon).get_file()
+	if reason == "":
+		struct_strikes = 0
+		return
+	struct_strikes += 1
+	_dbg("structure probe strike %d: %s" % [struct_strikes, reason])
+	if struct_strikes >= 3:
+		_mark_unsupported(reason)
+
+func _mark_unsupported(reason: String) -> void:
+	if ver_broken:
+		return
+	ver_broken = true
+	ver_broken_reason = reason
+	print("[ShellHUD] UNSUPPORTED structure: ", reason, " (built for game ", TESTED_GAME, ", mod ", MOD_VERSION, ")")
+	_dbg("UNSUPPORTED structure: %s | engine=%s mod=%s tested_game=%s" % [reason, _engine_str(), MOD_VERSION, TESTED_GAME])
+	_toast(str(L.get("unsup", MP_UNSUP["EN"])) % TESTED_GAME, 8.0)
+
 func _attach() -> void:
 	var root := get_tree().root
 
@@ -807,6 +910,8 @@ func _attach() -> void:
 	if rm == null:
 		return
 	spawner = rm.get("shellSpawner")
+	if spawner != null and not _has_field(spawner, "sequenceArray"):
+		_mark_unsupported("ShellSpawner.sequenceArray missing")
 	pd = rm.get("playerData")
 	ejects.clear()
 	var ej = rm.get("ejectManagers")
@@ -825,6 +930,8 @@ func _attach() -> void:
 func _attach_mp(g: Node, m: Node) -> void:
 	gs = g
 	rm = m
+	if not _has_field(g, "MAIN_active_sequence_dict"):
+		_mark_unsupported("MP_GameStateManager.MAIN_active_sequence_dict missing")
 	mp_mode = true
 	mp_order = false
 	mp_ready = false
@@ -894,6 +1001,7 @@ func _process(delta: float) -> void:
 			scan_timer = 0.5
 			_attach()
 		if rm == null:
+			_probe_structure()
 			_set_visible(false)
 			return
 
@@ -902,6 +1010,16 @@ func _process(delta: float) -> void:
 		return
 
 	if spawner == null or not is_instance_valid(spawner) or pd == null or not is_instance_valid(pd):
+		# 单机的 RoundManager 在、但 shellSpawner / playerData 读不到：结构变了
+		if rm != null and is_instance_valid(rm) and not ver_broken and _now() >= struct_probe_cd:
+			struct_probe_cd = _now() + 2.0
+			var miss := "shellSpawner"
+			if spawner != null:
+				miss = "playerData"
+			struct_strikes += 1
+			_dbg("structure probe strike %d: RoundManager.%s missing" % [struct_strikes, miss])
+			if struct_strikes >= 3:
+				_mark_unsupported("RoundManager.%s missing" % miss)
 		_detach()
 		_set_visible(false)
 		return

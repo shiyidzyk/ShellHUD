@@ -178,10 +178,20 @@ Hits are counted per seat by comparing `health_current`: a drop on your own seat
 
 ## 6. Known limitations
 
-- Pinned to v2.2.0.6. If a game update renames the array or a node, the HUD silently stops showing instead of crashing the game, and needs re-adapting.
+- Pinned to v2.2.0.6. On startup `shell_hud_debug.log` gets a line `version mod=… engine=… tested_game=2.2.0.6`, and the same line goes to the console. If a game update renames an internal field, the HUD will not crash the game; instead it shows a one-off banner `GAME STRUCTURE CHANGED - HUD MAY FAIL (BUILT FOR v2.2.0.6)` and writes the exact missing field to the log (e.g. `UNSUPPORTED structure: ShellSpawner.sequenceArray missing`). Attach that line to an issue and the cause is identifiable immediately.
 - Only the local player's data is shown in multiplayer (the other seats' chambers are not in this process).
 - Client-side counts are inferred from events; if an item interaction is missed entirely (e.g. a long stall), live/blank may each be off by one until the next shot, when the length anchor corrects the total.
 - The client's sequence is **partial** by design: only magnifier, inverter, burned phone and already-fired shells are ever determined, everything else stays unknown. Providing the full sequence would require being the host.
+
+## 6b. Feedback
+
+Please use [Issues](https://github.com/shiyidzyk/ShellHUD/issues); there are templates for bugs and feature requests. Three things make a fix far faster:
+
+1. the last ~30 lines of `ShellHUD\shell_hud_debug.log` (the template asks for it);
+2. the game version, and whether you were in single-player, a multiplayer host, or a multiplayer client;
+3. the HUD mode and game language at the time.
+
+Requests about the game itself, cracks, or activation tools are not handled.
 
 ## 7. License
 

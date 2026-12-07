@@ -3,10 +3,13 @@
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Version](https://img.shields.io/badge/version-1.0.0-green)
 ![Game](https://img.shields.io/badge/Buckshot%20Roulette-2.2.0.6-lightgrey)
+[![Nexus Mods](https://img.shields.io/badge/Nexus%20Mods-ShellHUD-D98F40)](https://www.nexusmods.com/buckshotroulette/mods/16)
 
 Compatible with Buckshot Roulette **v2.2.0.6** (Steam / Windows) · Engine: Godot 4.1.1
 Does not modify the executable, does not touch saves, does not repack any resources.
 Licensed under **GPL-3.0** · **Unofficial**, not affiliated with the game's developer.
+
+Download: [GitHub Releases](https://github.com/shiyidzyk/ShellHUD/releases/latest) · [Nexus Mods](https://www.nexusmods.com/buckshotroulette/mods/16)
 
 [简体中文](README.md)　｜　English
 

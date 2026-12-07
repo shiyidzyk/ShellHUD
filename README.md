@@ -3,10 +3,13 @@
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Version](https://img.shields.io/badge/version-1.0.0-green)
 ![Game](https://img.shields.io/badge/Buckshot%20Roulette-2.2.0.6-lightgrey)
+[![Nexus Mods](https://img.shields.io/badge/Nexus%20Mods-ShellHUD-D98F40)](https://www.nexusmods.com/buckshotroulette/mods/16)
 
 适用版本：Buckshot Roulette **v2.2.0.6**（Steam / Windows）
 引擎：Godot 4.1.1　｜　不修改 exe、不修改存档、不打包资源
 协议：**GPL-3.0**　｜　非官方作品，与游戏开发者无任何关联
+
+下载：[GitHub Releases](https://github.com/shiyidzyk/ShellHUD/releases/latest)　｜　[Nexus Mods](https://www.nexusmods.com/buckshotroulette/mods/16)
 
 简体中文　｜　[English](README.en.md)
 

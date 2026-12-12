@@ -19,7 +19,7 @@ License: **GPL-3.0** · **Unofficial**, not affiliated with the game's developer
 ## Disclaimer
 
 - Third-party, unofficial, unauthorized work. No affiliation, partnership or endorsement with Mike Klubnika (developer of Buckshot Roulette), its publisher or Steam. Game names and trademarks belong to their respective owners and are mentioned only to state compatibility.
-- Reads data inside the running game process, read-only; it does not modify saves or game logic. It is still an injected mod and may cause crashes, freezes, conflicts with other mods, or be judged as cheating in a match. You bear the consequences.
+- Reads fields in the running game's memory, read-only; it does not modify saves or game logic. It is still an injected mod and may cause crashes, freezes, conflicts with other mods, or be judged as cheating in a match. You bear the consequences.
 - In multiplayer it exposes information other players at the table do not have. Use it with their informed consent, or only in single-player and games with friends.
 - Provided as is, without any express or implied warranty.
 
@@ -77,7 +77,7 @@ Buckshot Roulette_windows\
 
 `Fired live5/blank4`, `You hit 2`, `Dealer hit 1`, `Inverter 1`, `Beer 2`; in multiplayer "Dealer hit" reads "Opponent hit".
 
-**Language and font**: follows the game's current language live, no restart; covers all 16 languages the game ships, unknown locales fall back to English.
+**Language and font**: follows the game's current language live, no restart; covers the 15 languages the game ships, unknown locales fall back to English.
 
 **Reset timing**: normal mode counts from the first chamber load of round 1 until you die or win; Double or Nothing counts until death; nothing is kept between sessions.
 
@@ -97,7 +97,7 @@ Buckshot Roulette_windows\
 ■ filled = live　□ hollow = blank　· dotted = unknown (MP client only)
 ```
 
-The panel width shrinks to the longest line and takes about 200×45 px in the bottom-left corner over 24% black.
+The panel width follows the longest of the three lines and takes about 200×45 px in the bottom-left corner over 24% black.
 
 ## Keys
 

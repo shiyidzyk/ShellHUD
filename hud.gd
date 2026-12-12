@@ -395,6 +395,7 @@ var cum_blank: int = 0
 var cum_you: int = 0
 var cum_dealer: int = 0
 var cum_inv: int = 0
+var prev_inv: int = -1
 var cum_beer: int = 0
 
 var b_uses: int = 3
@@ -845,6 +846,7 @@ func _reset_cum() -> void:
 	cum_dealer = 0
 	cum_inv = 0
 	cum_beer = 0
+	prev_inv = -1
 	b_uses = 3
 	reveal_until = 0.0
 
@@ -1137,7 +1139,15 @@ func _poll_shells() -> void:
 				t = str(prev_seq[i])
 			_on_consumed(t)
 
-	if n > 0 and prev_seq.size() == n and str(seq[0]) != str(prev_seq[0]):
+	# 逆变按「逆变器数量减少」判定：手铐、手锯等操作会让游戏重排弹仓数组，
+	# 只看第 0 发是否翻转会误判。
+	if api.has_method("item_count"):
+		var inv := int(api.item_count("inverter"))
+		if prev_inv >= 0 and inv < prev_inv:
+			cum_inv += 1
+			_log("inverter used (item %d -> %d)" % [prev_inv, inv])
+		prev_inv = inv
+	elif n > 0 and prev_seq.size() == n and str(seq[0]) != str(prev_seq[0]):
 		cum_inv += 1
 		_log("inverter -> " + str(seq[0]))
 

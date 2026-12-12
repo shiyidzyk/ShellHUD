@@ -1,17 +1,19 @@
 # ShellHUD — Buckshot Roulette ammo HUD & sequence reveal
 
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
-![Version](https://img.shields.io/badge/version-1.0.0-green)
+![Version](https://img.shields.io/badge/version-1.1.1-green)
+![Requires](https://img.shields.io/badge/requires-ShellMods%20API%20v1-3A70FF)
 ![Game](https://img.shields.io/badge/Buckshot%20Roulette-2.2.0.6-lightgrey)
-[![Nexus Mods](https://img.shields.io/badge/Nexus%20Mods-ShellHUD-D98F40)](https://www.nexusmods.com/buckshotroulette/mods/16)
 
 Compatible with Buckshot Roulette **v2.2.0.6** (Steam / Windows) · Engine: Godot 4.1.1
-Does not modify the executable, does not touch saves, does not repack any resources.
 Licensed under **GPL-3.0** · **Unofficial**, not affiliated with the game's developer.
 
-Download: [GitHub Releases](https://github.com/shiyidzyk/ShellHUD/releases/latest) · [Nexus Mods](https://www.nexusmods.com/buckshotroulette/mods/16)
-
 [简体中文](README.md)　｜　English
+
+> **This is a mod for the [ShellMods](https://github.com/shiyidzyk/ShellMods) framework — it cannot be installed on its own.**
+> It declares a dependency on ShellMods API v1 and is only loaded by the framework (ModCore 1.1.0 or newer).
+>
+> Want the standalone 1.0.0 that needs no framework? It is kept in the [`v1.0.0`](https://github.com/shiyidzyk/ShellHUD/tree/v1.0.0) tag and on [Nexus Mods](https://www.nexusmods.com/buckshotroulette/mods/16). **Do not install both** — you would get two HUDs drawn on top of each other.
 
 ---
 
@@ -21,13 +23,13 @@ This is a **third-party, unofficial, unauthorized** game mod. Downloading, insta
 
 **1. Not affiliated with the game.** This project is written independently by an individual developer and has **no affiliation, partnership, sponsorship or endorsement** with Mike Klubnika (the developer of Buckshot Roulette), its publisher, or Steam. Game names and related trademarks belong to their respective owners; they are mentioned here only to state compatibility.
 
-**2. No game files, no game source code.** The repository contains only the project's own scripts, batch files and documentation. It contains **no** game executable, art, audio, text or save data, and **no** code decompiled, unpacked or extracted from the game. You must own a legitimately purchased copy of the game.
+**2. No game files, no game source code.** The repository contains only the project's own scripts and documentation. It contains **no** game executable, art, audio, text or save data, and **no** code decompiled, unpacked or extracted from the game. You must own a legitimately purchased copy of the game.
 
 **3. You bear all risk.** The mod works by reading data inside the running game process, read-only, but it is still an injected mod and may (without limitation) cause crashes or freezes, corrupted saves, conflicts with other mods, detection by anti-cheat systems, being reported as cheating in multiplayer, or account restrictions and bans. **The author accepts no responsibility for any of these consequences, including data loss, account loss, or loss of time and money.**
 
 **4. No warranty.** Provided "as is", without any express or implied warranty, including merchantability, fitness for a particular purpose and non-infringement. The author does not promise continued maintenance, compatibility with future game versions, or fixes for any defect.
 
-**5. Be fair in multiplayer.** In a multiplayer lobby this tool exposes information other players do not have (the host sees the full sequence; clients see positions the game itself has already revealed). **Use it only with the informed consent of the other players at the table, or in single-player, private rooms and games with friends.** Using it to gain an advantage over strangers is contrary to the purpose of this project, and any dispute arising from that is unrelated to the author.
+**5. Be fair in multiplayer.** In a multiplayer lobby this tool exposes information other players do not have. **Use it only with the informed consent of the other players at the table, or in single-player, private rooms and games with friends.**
 
 **6. Legal compliance.** If the laws of your country or region, or your agreements with the platform, do not permit modifications of this kind, do not download, install, use or redistribute this project.
 
@@ -35,182 +37,139 @@ This is a **third-party, unofficial, unauthorized** game mod. Downloading, insta
 
 ---
 
-## 1. Installation (a self-contained folder)
+## 1. What this version is
 
-The whole mod is one `ShellHUD` folder placed in the game directory. Apart from a 55-byte `override.cfg`, every file lives inside that folder — deleting the folder deletes everything.
+Since 1.1.0, ShellHUD stopped being a standalone autoload script that writes its own `override.cfg` and became a mod under the ShellMods framework:
+
+| | v1.0.0 standalone | v1.1.x (this branch) |
+| --- | --- | --- |
+| Install | Drop the folder into the game directory, run `install.cmd` | Install ShellMods, put the mod in `_shellmods\mods\shellhud\` (or import it in the manager) |
+| Game internals | Finds nodes and reads fields itself | Everything goes through ShellMods API; no game node names in this repo |
+| Log | `ShellHUD\shell_hud_debug.log` | `_shellmods\modcore.log` |
+| Enable / disable | Delete the folder | A switch in the manager, written to `mods.json` |
+| When a field disappears | The HUD warns by itself | The framework reports "load failed + reason" in `last_session.json` |
+
+The upside: when the game changes its internals, only ShellMods' `api.gd` needs fixing and the HUD itself stays untouched. The downside: one prerequisite.
+
+## 2. Dependency & installation
+
+**Requires ShellMods (ModCore 1.1.0+ / ShellMods API v1) to be installed first.**
+
+The mod declares the three API capabilities it actually uses:
+
+```json
+"api_version": 1,
+"requires": ["health", "shell", "item"]
+```
+
+- `health` — both players' health (hit detection, health readout)
+- `shell` — chamber size and sequence (live/blanks/remaining, reveal modes)
+- `item` — item events (beer eject counter, inverter)
+
+The framework checks these before loading: a missing capability does not crash, but is recorded in `last_session.json` as "load failed + reason". Multiplayer additionally uses `mp_read`, which is optional — without it the HUD simply shows only local data and still loads.
+
+**Install**
+
+1. Install the framework first, following [ShellMods](https://github.com/shiyidzyk/ShellMods#readme) (run its `install.cmd`).
+2. Copy these three files into `_shellmods\mods\shellhud\`: `hud.gd`, `mod.json`, `mod.api.json`.
+3. Launch the game once, or open the manager (`_shellmods\manager\manager.cmd`) and check that ShellHUD shows "enabled · running fine".
 
 ```
 Buckshot Roulette_windows\
 ├─ Buckshot Roulette.exe
-├─ steam_api64.dll
-├─ override.cfg          ← generated by the installer, the only file outside the folder
-└─ ShellHUD\             ← the entire mod
-   ├─ shell_hud.gd          main logic (~45 KB)
-   ├─ shell_hud_config.cfg  remembered mode (generated on first run)
-   ├─ shell_hud_debug.log   debug log (generated automatically)
-   ├─ install.cmd           install: writes override.cfg
-   ├─ uninstall.cmd         uninstall: removes override.cfg
-   ├─ LICENSE               full GPL-3.0 text
-   └─ README.md             Chinese readme (README.en.md is this file)
+├─ override.cfg                       ← written by ShellMods' install.cmd: one ModCore= line
+└─ _shellmods\
+   ├─ core.gd  api.gd  mods.json  modcore.log
+   ├─ mods\
+   │  └─ shellhud\                    ← this mod
+   │     ├─ hud.gd
+   │     ├─ mod.json                  ← id, version, entry, requires
+   │     ├─ mod.api.json              ← declares ShellMods API
+   │     └─ shell_hud_config.cfg      ← created on first run, stores the mode
+   └─ manager\                        ← optional manager UI
 ```
 
-**Install**: drop the `ShellHUD` folder into `Buckshot Roulette_windows\` (the game root `Buckshot Roulette\` also works), double-click `install.cmd` inside it, and wait for `[OK]`.
+**Migrating from the standalone version:** delete the `ShellHUD\` folder in the game directory, then run ShellMods' `install.cmd` again (it removes the old `ShellHUD=` autoload line from `override.cfg`). Running both gives you two HUDs.
 
-**Uninstall**: double-click `uninstall.cmd`. It removes `override.cfg` and then deletes the folder itself.
+## 3. Features
 
-**After moving the game**: run `install.cmd` again — the path stored in `override.cfg` is absolute.
-
-> Why an absolute path is required: this build embeds its resource pack (a `GDPC` pck at the tail of the 796 MB exe). Godot's `res://` only resolves inside that embedded virtual filesystem and does not fall back to the exe's directory — it fails with `Attempt to open script 'res://shell_hud/shell_hud.gd' resulted in error 'File not found'`. So the autoload must be registered with an absolute path. `install.cmd` derives that path from `%~dp0`, so it survives moving the game, changing drives or copying to another machine.
->
-> Config and log files live in `ShellHUD\` too: at runtime the script resolves its own `resource_path` and writes next to itself, so nothing is dropped into `%APPDATA%`.
-
----
-
-## 2. Features
-
-**Chamber line (always on)**
-`LIVE 3  BLANK 1  TOTAL 4` — remaining live shells, blank shells and total in the current chamber.
+**Stats line (always on)**
+- `Chamber  live 3  blank 1  total 4` — remaining live rounds / blanks / total
 
 **Cumulative line (always on)**
-- `SHOT LIVE 5 / BLANK 4` — live and blank shells fired this match
-- `YOU HIT 2` — live shells you took
-- `OPPONENT HIT 1` — live shells the opponent (the Dealer in single-player) took
-- `INVERT 1` — shells flipped by the inverter
-- `BEER 2` — shells ejected by beer
+- `Fired live5/blank4`, `You hit 2`, `Dealer hit 1`, `Inverter 1`, `Beer 2` (in multiplayer "Dealer hit" becomes "Opponent hit")
 
-**Language and font (follow the game dynamically)**
+**Language and font**: follows the game's current language live (changing language in-game takes effect immediately, no restart), covering all 16 languages the game ships; unknown locales fall back to English. Fonts prefer the theme font the game is already using, then the matching per-language font, then a system font.
 
-`TranslationServer.get_locale()` is polled every frame, so changing the language in the game's settings updates the HUD immediately, no restart. All 16 languages of the game are covered: EN / ZHS / ZHT / JA / KO / RU / UA / PL / DE / FR / IT / ES / ES-LATAM / PT / TR / EE. Unknown locales fall back to English.
+Reset timing: normal mode starts counting at the first chamber load of round 1 and stops when you die or win; Double or Nothing until death; nothing is saved between sessions.
 
-The font follows the same rule: on every locale change the font cache is cleared and re-resolved — first by scanning the game's own UI for its current theme font (`NotoSansSC` for Chinese, `NotoSansJP` for Japanese, `NotoSansKR` for Korean), then by falling back to the matching font inside the resource pack, and finally to a system font.
+**Reveal line (mode-dependent)**
 
-**When counters reset**: starts at the loading of round 1, ends when you die or win; Double or Nothing counts until you die; nothing is saved when you quit.
-
-**Reveal line (controlled by the mode)**
-
-| Mode | Shows | Single-player | Multiplayer host | Multiplayer client |
+| Mode | Shows | Single-player | MP host | MP client |
 |---|---|---|---|---|
 | OFF | nothing | √ | √ | √ |
-| PROB | `NEXT LIVE 75%` | unlimited, always on | unlimited, always on | unlimited, always on |
-| NEXT | `NEXT: LIVE` / `NEXT: BLANK` | press `F`, shown 3 s, unlimited | press `F`, shown 3 s, **3 uses per match** | always on: says the answer when the first shell is known, `UNKNOWN` otherwise, **never consumes a use** |
-| FULL | the whole chamber as squares | always on | always on | always on; known slots as filled/hollow squares, unknown ones as a grey box with a dot |
-
-**Square style (matches the in-game "host this table" display)**
+| PROB | `Next live chance 75%` | always | always | always |
+| NEXT | `Next: live` / `Next: blank` | `F`, 3 s, unlimited | `F`, 3 s, **3 per match** | always, answers when shell 0 is known, otherwise "unknown", **no cost** |
+| FULL | the whole chamber as squares | always | always | always; known positions filled, unknown as dotted frames |
 
 ```
 ┌┐
-│■│ □ ■ □ □     ← the first one, with a gold frame, is the next shell
+│■│ □ ■ □ □     ← the first one, gold-framed, is "next"
 └┘
-■ filled = LIVE
-□ hollow = BLANK
-· grey box with a dot = UNKNOWN (multiplayer client only)
+■ filled = live　□ hollow = blank　· dotted = unknown (MP client only)
 ```
 
-The panel **sizes itself to its content**: width is the widest of the three lines, so it occupies a small block in the bottom-left corner (about 200×45 px, font 12/11/10). Background is 24% black, readable on bright scenes.
+The panel width shrinks to the longest of the three lines; it occupies a small patch (~200×45 px) in the bottom-left corner over 24% black.
 
-Switching to FULL shows a one-off hint at the top of the screen: `filled = LIVE, hollow = BLANK`.
-
----
-
-## 3. Keys
+## 4. Keys
 
 | Key | Action |
 |---|---|
 | `F7` | cycle OFF → PROB → NEXT → FULL → OFF |
-| `F8` | jump to OFF |
-| `F9` | jump to PROB |
-| `F10` | jump to NEXT |
-| `F11` | jump to FULL |
-| `F` | trigger one reveal in NEXT mode (host/single-player returns the answer; multiplayer clients do not consume anything because they only report what the game already made public) |
-| `F5` | cursor rescue: re-applies the game's own custom cursor and forces it visible |
+| `F8` | switch to OFF |
+| `F9` | switch to PROB |
+| `F10` | switch to NEXT |
+| `F11` | switch to FULL |
+| `F` | reveal once in NEXT mode (free for MP clients) |
+| `F5` | cursor rescue: reset the game's custom cursor and force it visible |
 | `F6` | toggle the whole HUD (counters keep running) |
 
-The mode is persisted to `shell_hud_config.cfg`. The remaining `F` uses in NEXT mode are reset to 3 at the start of every multiplayer match.
+The mode is stored in `shell_hud_config.cfg` next to the mod and remembered across launches; in multiplayer the `F` allowance resets to 3 each match.
 
----
+If a hotkey collides with another mod, ShellMods records it in `last_session.json` (`hotkey_conflicts`) and the manager surfaces it.
 
-## 4. Uninstall
+## 5. Logs & troubleshooting
 
-`uninstall.cmd` will:
-
-1. delete `override.cfg` from the game directory;
-2. clean up copies an older version may have left in `%APPDATA%`;
-3. delete the `ShellHUD` folder itself from a detached process after a 2-second delay — a running batch file cannot delete its own directory.
-
-If you see "access denied", something still holds the folder (usually the game); close it and run the script again.
-
----
-
-## 5. How it works
-
-- The chamber ground truth is `ShellSpawner.sequenceArray` (`Array[String]`, values `"live"` / `"blank"`), and `[0]` is the next shell. Remaining counts and the sequence are read directly instead of being tracked by the mod, so beer ejects, inverters and reloads stay in sync for free.
-- Consumption is detected as a decrease in array length; an inverter is a same-length change of the type at `[0]`.
-- Beer: an increase of `PlayerData.stat_beerDrank` is the player's beer; `ShellEjectManager.animator.current_animation == "eject shell beer"` is the Dealer's. Any other consumption is counted as a shot.
-- Hits: a drop in `RoundManager.health_player` / `health_opponent` counts as taking a live shell (a sawed-off double-damage hit still counts as one hit event).
-- Multiplayer detection: `MP_GameStateManager` and `MP_RoundManager` present in the scene tree means the multiplayer branch; the single-player `RoundManager` is matched by exact file name so `MP_RoundManager` is not mistaken for it.
-
-## 5b. Multiplayer (since v1.0.0)
-
-Data permissions differ from single-player, so there are two code paths:
-
-| Role | Data source | What can be shown |
-|---|---|---|
-| Host | `MAIN_active_sequence_dict.sequence_in_shotgun` | the real sequence, all four modes behave like single-player |
-| Client | `sequence_visible` (length) + per-shot broadcasts + already-revealed positions | exact counts and probability; **only the shells the game itself has revealed** |
-
-The real sequence is genuinely unreachable: `MP_RoundManager.GenerateRandomSequence()` runs `dict_send.erase("sequence_in_shotgun")` before sending, and the shuffle uses the host's process-private RNG, so a client can neither receive nor recompute it.
-
-The client's NEXT/FULL modes therefore use a "**revealed positions**" model (`mp_known`): an array as long as the chamber, whose entries are `live`, `blank`, or empty (unknown). Only channels the game itself makes public write into it:
-
-| Channel | What it reveals |
-|---|---|
-| Magnifier (item 2) | what the first shell is (`current_shell_in_chamber`) |
-| Inverter (item 9) | the first shell was known before the flip, so it stays known after it |
-| Burned phone (item 6) | `phone_verbal_index` + `phone_verbal_shell` from the broadcast, i.e. shell number k |
-| Firing / beer eject | the fired shell is revealed, then the whole array shifts one slot |
-
-Practically: NEXT reports the answer when the first slot is known and `UNKNOWN` otherwise; FULL draws known slots as filled/hollow and unknown ones as a grey box with a dot. None of this consumes a use — a client only ever shows information the game already told everyone.
-
-Counts on the client are still event-driven: the length anchor `MAIN_sequence_length_on_outcome`, the fired type `MAIN_shooter_shell`, beer via `active_id == 5`, inverter via `active_id == 9` (shifting one slot using the flip direction in `MAIN_shell_to_eject`).
-
-**Beer counting on the host**: the host only sees the array shrink and cannot tell a shot from a beer eject. The mod now scans item events first, arms a 1.5 s flag when `active_id == 5` is seen, and counts the following shrink as beer instead of as a fired shell.
-
-Hits are counted per seat by comparing `health_current`: a drop on your own seat (`is_active`) is "you were hit", a drop on any other seat is "opponent was hit" (the label switches from "Dealer" to "opponent" in multiplayer).
+- Unified log: `_shellmods\modcore.log` (HUD lines are prefixed `[shellhud]`); the manager can tail and filter it.
+- Last session snapshot: `_shellmods\last_session.json` — versions, capability map (`features`), per-mod load result and reason, hotkey conflicts.
+- Structure changes: if the API cannot find a field after a game update, the HUD will not crash the game; it shows a one-time "game structure changed" notice and logs which field is missing, while the matching capability turns `false` in `last_session.json`.
 
 ## 6. Known limitations
 
-- Pinned to v2.2.0.6. On startup `shell_hud_debug.log` gets a line `version mod=… engine=… tested_game=2.2.0.6`, and the same line goes to the console. If a game update renames an internal field, the HUD will not crash the game; instead it shows a one-off banner `GAME STRUCTURE CHANGED - HUD MAY FAIL (BUILT FOR v2.2.0.6)` and writes the exact missing field to the log (e.g. `UNSUPPORTED structure: ShellSpawner.sequenceArray missing`). Attach that line to an issue and the cause is identifiable immediately.
-- Only the local player's data is shown in multiplayer (the other seats' chambers are not in this process).
-- Client-side counts are inferred from events; if an item interaction is missed entirely (e.g. a long stall), live/blank may each be off by one until the next shot, when the length anchor corrects the total.
-- The client's sequence is **partial** by design: only magnifier, inverter, burned phone and already-fired shells are ever determined, everything else stays unknown. Providing the full sequence would require being the host.
+- Pinned to v2.2.0.6 + Godot 4.1.1; after a game update, ShellMods' `api.gd` has to be adapted first.
+- Multiplayer shows only your own data (the other three players' chambers are not in the local process).
+- The MP client's sequence is **partial**: only magnifier, inverter, burnt phone and already-fired shells can be known; the rest stays unknown — the game keeps the real order in the host process by design.
+- The MP client's counts are inferred from events; a severe stutter that skips a whole interaction can be off by one, corrected on the next shot via the length anchor.
+- Read-only: it neither modifies saves nor game logic.
 
-## 6b. Feedback
+## 7. Feedback
 
-Please use [Issues](https://github.com/shiyidzyk/ShellHUD/issues); there are templates for bugs and feature requests. Three things make a fix far faster:
+Use [Issues](https://github.com/shiyidzyk/ShellHUD/issues) — there are bug and feature templates. Please include: the last ~30 lines of `_shellmods\modcore.log`, the game version, whether you were in single-player or multiplayer (host/client), and the HUD mode and game language at the time. Requests about the game itself, cracks or activators are not handled.
 
-1. the last ~30 lines of `ShellHUD\shell_hud_debug.log` (the template asks for it);
-2. the game version, and whether you were in single-player, a multiplayer host, or a multiplayer client;
-3. the HUD mode and game language at the time.
+## 8. License
 
-Requests about the game itself, cracks, or activation tools are not handled.
+Released under the **GNU General Public License v3.0** (SPDX: `GPL-3.0-only`); the full text is in [`LICENSE`](LICENSE). Copyright stays with the author; the license grants rights, it does not transfer copyright.
 
-## 7. License
+**You may** use, copy, modify and redistribute it, including for a fee (without adding further restrictions downstream).
 
-Released under the **GNU General Public License v3.0** (SPDX: `GPL-3.0-only`); the full text is in [`LICENSE`](LICENSE). Copyright stays with the author; the license is a grant, not a transfer.
+**If you distribute a modified version** (GitHub, zip, mod pack, sale — all count), you must: keep it GPL-3.0; provide the complete corresponding source, including all your changes; keep the original copyright and license notices with the full `LICENSE`; and state clearly what you changed and when.
 
-**You may** use, copy, modify and redistribute this project, including commercially (without adding restrictions for downstream recipients).
+Using it locally without distributing it carries none of those obligations. GPL-3.0 section 11 contains an express patent grant and terminates it if you sue over the project; sections 15 and 16 are the warranty and liability limits; the grant is **irrevocable**.
 
-**If you distribute a modified version** (uploading to GitHub, sharing an archive, shipping it in a pack, selling it all count), you must:
+**Attribution request (not a license term):** if you build on this, a line linking back to this repository in your README is appreciated.
 
-1. keep the whole work under GPL-3.0 — no relicensing to something closed or incompatible;
-2. provide the **complete corresponding source** in a form that builds and runs, including all of your changes;
-3. keep the original copyright and license notices and include the full `LICENSE`;
-4. state clearly that you modified it (what and when), so nobody mistakes it for the original.
+---
 
-**Using it privately, without distributing anything**, carries none of these obligations.
+## 中文
 
-Also worth knowing: section 11 grants an express patent license and terminates it if you sue over the project; sections 15 and 16 are the legal basis of the disclaimer above; and the grant is **irrevocable** — the author cannot retract an already published version.
-
-**On attribution (a request, not a condition)**: if you build a derivative, please keep a link back to this repository in your README. It is a request rather than a license term — ignoring it is not a violation — but it keeps the chain of changes traceable.
-
-**On contributions**: issues and pull requests are welcome. Submitting a PR means you agree to license your contribution under GPL-3.0 as well; no CLA is required.
+见 [README.md](README.md)。

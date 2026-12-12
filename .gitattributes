@@ -1,7 +1,4 @@
 * text=auto
 *.gd text eol=lf
 *.md text eol=lf
-
-# 这两个脚本是 GBK 编码 + CRLF，必须原样按字节保存：
-# 一旦被换成 LF，raw 下载后批处理里的 goto 标签可能失效
-*.cmd -text
+*.json text eol=lf

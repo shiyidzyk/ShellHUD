@@ -77,9 +77,9 @@ body:
     id: log
     attributes:
       label: 日志
-      description: 打开 `ShellHUD\shell_hud_debug.log`，把**末尾 30 行左右**粘贴到这里。如果里面有 `UNSUPPORTED structure` 那一行，务必一并贴上。
+      description: 打开 `_shellmods\modcore.log`（或管理器里的「日志」卡片），把**末尾 30 行左右**粘贴到这里。带 `[shellhud]` 的那些行最有用；如果有 `UNSUPPORTED structure` 或「加载失败」，务必一并贴上。
       render: text
-      placeholder: "14:23:13 | version mod=1.0.0 engine=4.1.1-stable (custom_build) tested_game=2.2.0.6 ..."
+      placeholder: "19:20:44 | shellhud | loaded v1.1.1 | engine 4.1.1-stable (custom_build) | tested game 2.2.0.6 ..."
     validations:
       required: true
 
@@ -87,7 +87,7 @@ body:
     id: other-mods
     attributes:
       label: 是否装了其它模组
-      description: 有的话写名字。多个 autoload 模组可能互相覆盖 `override.cfg`。
+      description: 有的话写名字（ShellMods 框架本身不算）。热键冲突、加载顺序问题多半出在这里，`last_session.json` 里也会记一份。
       placeholder: "没有 / 装了 XXX"
     validations:
       required: true

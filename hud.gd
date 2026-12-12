@@ -1,28 +1,25 @@
 extends Node
 # ============================================================
-# ShellHUD - Buckshot Roulette 弹仓统计 / 顺序揭示
+# ShellHUD 1.1.1 (ModCore 版)
+# Buckshot Roulette 弹仓统计 / 顺序揭示
 # 只读游戏内部数据，不修改任何游戏逻辑与存档
 #
 # Copyright (C) 2026 辻弌 (https://github.com/shiyidzyk)
 # SPDX-License-Identifier: GPL-3.0-only
-# 本项目按 GPL-3.0 发布，无任何担保；分发修改版须公开完整源码。
+# 所有游戏内部访问都通过 BuckshotAPI，本文件不出现游戏节点名与字段名
 # ============================================================
 
-const CFG_NAME := "shell_hud_config.cfg"
-const LOG_NAME := "shell_hud_debug.log"
-
-# 版本标记：游戏更新导致内部结构变化时，用这套常量把差异写进日志
-const MOD_VERSION := "1.0.0"
-const TESTED_GAME := "2.2.0.6"
-const TESTED_ENGINE := "4.1.1"
+const MOD_ID = "shellhud"
+const MOD_VERSION = "1.1.1"
+const HOTKEYS = [KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10, KEY_F11, KEY_F]
+const CFG_NAME = "shell_hud_config.cfg"
+const TESTED_GAME = "2.2.0.6"
+const TESTED_ENGINE = "4.1.1"
 var data_dir: String = "user://"
 
 enum Mode { OFF = 0, PROB = 1, NEXT = 2, FULL = 3 }
 
-# ============================================================
-# 多语言文案（key 与游戏 TranslationServer 的 locale 一致）
-# ============================================================
-const L10N := {
+const L10N = {
 	"EN": {
 		"l": "LIVE", "b": "BLANK",
 		"head": "CHAMBER  LIVE %d  BLANK %d  (%d)",
@@ -281,8 +278,7 @@ const L10N := {
 	},
 }
 
-# 多人模式下游戏不把真实弹序发给客机，只能看数量；这组文案用来解释
-const MP_NOPE := {
+const MP_NOPE = {
 	"EN": "MULTIPLAYER: THE GAME HIDES THE CHAMBER ORDER",
 	"ZHS": "多人对局看不到弹序：游戏本身不发给客机",
 	"ZHT": "多人對局看不到彈序：遊戲本身不發給客機",
@@ -301,7 +297,7 @@ const MP_NOPE := {
 	"EE": "MITMEMÄNGUS PEIDAB MÄNG JÄRJEKORRA",
 }
 
-const MP_UNK := {
+const MP_UNK = {
 	"EN": "UNKNOWN", "ZHS": "未知", "ZHT": "未知",
 	"JA": "不明", "KO": "알 수 없음",
 	"RU": "НЕИЗВЕСТНО", "UA": "НЕВІДОМО", "PL": "NIEZNANE",
@@ -310,7 +306,7 @@ const MP_UNK := {
 	"PT": "DESCONHECIDO", "TR": "BİLİNMİYOR", "EE": "TEADMATA",
 }
 
-const MP_CUM := {
+const MP_CUM = {
 	"EN": "SHOT %dL/%dB   YOU HIT %d   OPP HIT %d   INV %d   BEER %d",
 	"ZHS": "已打 实%d/空%d　你挨 %d　对手挨 %d　逆变 %d　啤酒 %d",
 	"ZHT": "已打 實%d/空%d　你挨 %d　對手挨 %d　逆變 %d　啤酒 %d",
@@ -324,13 +320,12 @@ const MP_CUM := {
 	"IT": "COLPO %dV/%dC   TU %d   AVV %d   INV %d   BIRRA %d",
 	"ES": "DISPARO %dV/%dB   TÚ %d   RIVAL %d   INV %d   CERVEZA %d",
 	"ES LATAM": "DISPARO %dV/%dB   TÚ %d   RIVAL %d   INV %d   CERVEZA %d",
-	"PT": "TIRO %dV/%dB   VOCÊ %d   ADV %d   INV %d   CERVEJA %d",
+	"PT": "TIRO %dV/%dB   VOCÊ %d   ADV %d   INV %d   CERVEZA %d",
 	"TR": "ATIŞ %dD/%dB   SEN %d   RAKİP %d   INV %d   BİRA %d",
 	"EE": "LASK %dP/%dT   SINA %d   VASTANE %d   INV %d   ÕLU %d",
 }
 
-# 结构不匹配时的提示（%s 是适配的游戏版本号）
-const MP_UNSUP := {
+const MP_UNSUP = {
 	"EN": "GAME STRUCTURE CHANGED - HUD MAY FAIL (BUILT FOR v%s)",
 	"ZHS": "游戏结构已变，HUD 可能失效（适配 v%s）",
 	"ZHT": "遊戲結構已變，HUD 可能失效（適配 v%s）",
@@ -349,10 +344,12 @@ const MP_UNSUP := {
 	"EE": "STRUKTUUR MUUTUNUD (v%s JAOKS)",
 }
 
+var core = null
+var api = null
+
 var lang_code: String = ""
 var L: Dictionary = L10N["ZHS"]
 
-# 结构自检：游戏更新把字段改名后，明确报错而不是静默不显示
 var ver_broken: bool = false
 var ver_broken_reason: String = ""
 var struct_probe_cd: float = 0.0
@@ -362,9 +359,8 @@ var mode: int = Mode.PROB
 var mp_mode: bool = false
 
 # ---------------- 多人模式状态 ----------------
-var gs: Node = null                     # MP_GameStateManager
-var mp_ready: bool = false              # 是否已进入多人对局
-var mp_order: bool = false              # 本机是否掌握真实弹序（房主才拿得到）
+var mp_ready: bool = false
+var mp_order: bool = false
 var mp_live: int = 0
 var mp_blank: int = 0
 var mp_sig: String = ""
@@ -374,23 +370,17 @@ var mp_items: Dictionary = {}
 var mp_item_nodes: Dictionary = {}
 var mp_round_idx: int = -99
 var mp_last_shell: String = ""
-var mp_known: Array = []          # 客机：已被游戏公开过的弹位（"" 表示仍未知）
-var mp_beer_pending: float = 0.0  # 房主：这一发缩水是啤酒退膛，不计入"已打"
+var mp_known: Array = []
+var mp_beer_pending: float = 0.0
 var mp_host_seq: Array = []
 var mp_props_cd: float = 0.0
 var mp_props: Array = []
 
-# 统一视图（单机/多人都往里填，绘制只读这三个）
+# 统一视图
 var v_live: int = 0
 var v_blank: int = 0
 var v_total: int = 0
 var v_seq: Array = []
-
-# 游戏对象引用
-var rm: Node = null
-var spawner: Node = null
-var pd: Node = null
-var ejects: Array = []
 
 # 变化检测
 var prev_seq: Array = []
@@ -407,11 +397,10 @@ var cum_dealer: int = 0
 var cum_inv: int = 0
 var cum_beer: int = 0
 
-# 多人 NEXT 次数
 var b_uses: int = 3
 var reveal_until: float = 0.0
 
-# UI（纯 CanvasItem 绘制，不使用任何 Control，避免干扰游戏 GUI/光标）
+# UI
 var layer: CanvasLayer = null
 var canvas: Node2D = null
 var hud_head: String = ""
@@ -422,82 +411,103 @@ var hud_sq: Array = []
 var hud_cum: String = ""
 var hud_toast: String = ""
 
-# 光标救援
-var cursor_mgr: Node = null
-var cursor_tex: Resource = null
-
-# 字体（默认主题字体不含中文，必须换成系统字体）
 var hud_font: Font = null
+var font_cd: float = 0.0
+var font_tmp: Font = null
 
 var toast_text: String = ""
 var toast_until: float = 0.0
 
-var last_scene: Node = null
-var scan_timer: float = 0.0
 var was_in_match: bool = false
 var hud_enabled: bool = true
-var last_mouse_mode: int = -99
 var diag_timer: float = 0.0
+var _was_attached: bool = false
+
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	core = get_parent()
+	if core != null:
+		api = core.api
 	data_dir = _resolve_data_dir()
 	_load_cfg()
 	_sync_lang()
 	_build_ui()
-	_check_conflicts()
-	print("[ShellHUD] loaded, mode=", mode, " lang=", lang_code)
-	_log_versions()
-	_ready_font_probe()
+	_log("loaded v%s | engine %s | tested game %s" % [
+		MOD_VERSION,
+		str(Engine.get_version_info().get("string", "?" )).replace("\n", " "),
+		TESTED_GAME])
 
-func _engine_str() -> String:
-	var v := Engine.get_version_info()
-	var s := str(v.get("string", ""))
-	if s != "":
-		return s
-	return "%d.%d.%d" % [int(v.get("major", 0)), int(v.get("minor", 0)), int(v.get("patch", 0))]
 
-func _log_versions() -> void:
-	var es := _engine_str()
-	print("[ShellHUD] mod=", MOD_VERSION, " engine=", es, " tested_game=", TESTED_GAME)
-	_dbg("version mod=%s engine=%s tested_game=%s tested_engine=%s" % [MOD_VERSION, es, TESTED_GAME, TESTED_ENGINE])
-	var v := Engine.get_version_info()
-	if int(v.get("major", 0)) != 4 or int(v.get("minor", 0)) != 1:
-		_dbg("WARN engine %s differs from tested %s" % [es, TESTED_ENGINE])
+func _log(msg: String) -> void:
+	if core != null:
+		core.mod_log(MOD_ID, msg)
+	else:
+		print("[ShellHUD] ", msg)
 
-func _ready_font_probe() -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var f := _font()
-	_dbg("font ready=%s" % str(f != null))
 
-var font_cd: float = 0.0
-var font_tmp: Font = null
+func _now() -> float:
+	return float(Time.get_ticks_msec()) / 1000.0
 
-# 中文字体解析：优先沿用游戏自己正在用的主题字体（ZHS 下它会切成 NotoSansSC）
+
+func _resolve_data_dir() -> String:
+	var s = get_script()
+	if s != null:
+		var p = str(s.resource_path)
+		if p != "":
+			var d = p.get_base_dir()
+			if d != "" and not d.begins_with("res://") and not d.begins_with("user://"):
+				return d
+	return "user://"
+
+
+func _cfg_path() -> String:
+	return data_dir.path_join(CFG_NAME)
+
+
+# ---------------- 配置 ----------------
+func _load_cfg() -> void:
+	var cf = ConfigFile.new()
+	if cf.load(_cfg_path()) == OK:
+		mode = int(cf.get_value("hud", "mode", Mode.PROB))
+		if mode < 0 or mode > 3:
+			mode = Mode.PROB
+	else:
+		cf.set_value("hud", "mode", Mode.PROB)
+		cf.save(_cfg_path())
+
+
+func _save_cfg() -> void:
+	var cf = ConfigFile.new()
+	cf.set_value("hud", "mode", mode)
+	cf.save(_cfg_path())
+
+
+# ---------------- 字体 ----------------
 func _font() -> Font:
 	if hud_font != null:
 		return hud_font
 	if _now() >= font_cd:
 		font_cd = _now() + 1.5
-		var tf := _theme_font_from_tree()
+		var tf = _theme_font_from_tree()
 		if tf != null:
 			hud_font = tf
-			_dbg("font: game theme font")
+			_log("font: game theme font")
 			return hud_font
-		var pf := _load_pack_font()
+		var pf = _load_pack_font()
 		if pf != null:
 			hud_font = pf
-			_dbg("font: pack NotoSansSC")
+			_log("font: pack Noto")
 			return hud_font
-		var sf := _load_system_font()
+		var sf = _load_system_font()
 		if sf != null:
 			hud_font = sf
-			_dbg("font: system font")
+			_log("font: system font")
 			return hud_font
 	if font_tmp == null:
 		font_tmp = SystemFont.new()
 	return font_tmp
+
 
 func _font_ok(f) -> bool:
 	if f == null or not (f is Font):
@@ -507,7 +517,7 @@ func _font_ok(f) -> bool:
 			return false
 	return true
 
-# 当前语言需要覆盖的验证字符
+
 func _sample_chars() -> Array:
 	match lang_code:
 		"ZHS":
@@ -522,8 +532,9 @@ func _sample_chars() -> Array:
 			return [0x0416, 0x0424]
 	return [0x0041, 0x0030]
 
+
 func _load_pack_font() -> Font:
-	var paths := []
+	var paths = []
 	match lang_code:
 		"ZHT":
 			paths.append("res://fonts/fonts language/NotoSansTC-Regular_traditional chinese_new.ttf")
@@ -541,42 +552,45 @@ func _load_pack_font() -> Font:
 				return r
 	return null
 
+
 func _load_system_font() -> Font:
 	for p in ["C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/msyhl.ttc", "C:/Windows/Fonts/simhei.ttf", "C:/Windows/Fonts/segoeui.ttf"]:
 		if FileAccess.file_exists(p):
-			var ff := FontFile.new()
+			var ff = FontFile.new()
 			if ff.load_dynamic_font(p) == OK and _font_ok(ff):
 				return ff
 	return null
 
+
 func _theme_font_from_tree() -> Font:
 	if get_tree() == null:
 		return null
-	var stack := [get_tree().root]
-	var guard := 0
+	var stack = [get_tree().root]
+	var guard = 0
 	while stack.size() > 0 and guard < 4000:
 		guard += 1
 		var n: Node = stack.pop_back()
 		if n is Control:
-			var c := n as Control
-			var f := c.get_theme_font("font")
+			var c = n as Control
+			var f = c.get_theme_font("font")
 			if _font_ok(f):
 				return f
-			var f2 := c.get_theme_font("normal_font")
+			var f2 = c.get_theme_font("normal_font")
 			if _font_ok(f2):
 				return f2
 		for ch in n.get_children():
 			stack.append(ch)
 	return null
 
-# ---------------- 语言同步 ----------------
+
+# ---------------- 语言 ----------------
 func _sync_lang() -> void:
-	var lc := ""
+	var lc = ""
 	if TranslationServer != null:
 		lc = str(TranslationServer.get_locale()).to_upper().strip_edges()
 	if lc == "":
 		lc = "EN"
-	var canon := _canon_locale(lc)
+	var canon = _canon_locale(lc)
 	if canon == lang_code:
 		return
 	lang_code = canon
@@ -589,7 +603,8 @@ func _sync_lang() -> void:
 	hud_font = null
 	font_tmp = null
 	font_cd = 0.0
-	_dbg("lang -> %s (raw %s)" % [canon, lc])
+	_log("lang -> %s (raw %s)" % [canon, lc])
+
 
 func _canon_locale(lc: String) -> String:
 	if lc == "":
@@ -628,64 +643,6 @@ func _canon_locale(lc: String) -> String:
 		return "ES"
 	return "EN"
 
-func _check_conflicts() -> void:
-	var mine := [KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10, KEY_F11, KEY_F]
-	var hit := []
-	for act in InputMap.get_actions():
-		for ev in InputMap.action_get_events(act):
-			if ev is InputEventKey:
-				var c: int = ev.keycode if ev.keycode != 0 else ev.physical_keycode
-				if c in mine and not hit.has(c):
-					hit.append(c)
-	if hit.size() > 0:
-		print("[ShellHUD] WARNING key conflict with game actions: ", hit)
-
-func _now() -> float:
-	return float(Time.get_ticks_msec()) / 1000.0
-
-# 数据目录：优先跟着脚本自己所在的文件夹（便于整个 mod 目录随身携带/整体删除）
-func _resolve_data_dir() -> String:
-	var s = get_script()
-	if s != null:
-		var p := str(s.resource_path)
-		if p != "":
-			var d := p.get_base_dir()
-			if d != "" and not d.begins_with("res://") and not d.begins_with("user://"):
-				return d
-	return "user://"
-
-func _cfg_path() -> String:
-	return data_dir.path_join(CFG_NAME)
-
-func _log_path() -> String:
-	return data_dir.path_join(LOG_NAME)
-
-func _dbg(msg: String) -> void:
-	var lp := _log_path()
-	var f := FileAccess.open(lp, FileAccess.READ_WRITE)
-	if f == null:
-		f = FileAccess.open(lp, FileAccess.WRITE)
-	if f == null:
-		return
-	f.seek_end()
-	f.store_line("%s | %s" % [Time.get_time_string_from_system(), msg])
-	f.close()
-
-# ---------------- 配置 ----------------
-func _load_cfg() -> void:
-	var cf := ConfigFile.new()
-	if cf.load(_cfg_path()) == OK:
-		mode = int(cf.get_value("hud", "mode", Mode.PROB))
-		if mode < 0 or mode > 3:
-			mode = Mode.PROB
-	else:
-		cf.set_value("hud", "mode", Mode.PROB)
-		cf.save(_cfg_path())
-
-func _save_cfg() -> void:
-	var cf := ConfigFile.new()
-	cf.set_value("hud", "mode", mode)
-	cf.save(_cfg_path())
 
 # ---------------- UI ----------------
 class HudPainter extends Node2D:
@@ -695,77 +652,80 @@ class HudPainter extends Node2D:
 		if host != null:
 			host.paint(self)
 
+
 func _build_ui() -> void:
 	layer = CanvasLayer.new()
 	layer.layer = 100
 	add_child(layer)
-	var p := HudPainter.new()
+	var p = HudPainter.new()
 	p.host = self
 	layer.add_child(p)
 	canvas = p
 
+
 func _draw_text(ci: CanvasItem, pos: Vector2, text: String, fs: int, col: Color) -> void:
-	var f := _font()
+	var f = _font()
 	if f == null:
 		return
 	for o in [Vector2(-0.8, 0), Vector2(0.8, 0), Vector2(0, -0.8), Vector2(0, 0.8)]:
 		ci.draw_string(f, pos + o, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.9))
 	ci.draw_string(f, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
+
 func _draw_text_center(ci: CanvasItem, y: float, text: String, fs: int, col: Color) -> void:
-	var f := _font()
+	var f = _font()
 	if f == null:
 		return
-	var vs := get_viewport().get_visible_rect().size
-	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var vs = get_viewport().get_visible_rect().size
+	var w = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	_draw_text(ci, Vector2((vs.x - w) * 0.5, y), text, fs, col)
 
+
 func _text_w(text: String, fs: int) -> float:
-	var f := _font()
+	var f = _font()
 	if f == null or text == "":
 		return 0.0
 	return f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 
-# 紧凑布局：左下角一小块，尺寸随内容收缩
-const FS_HEAD := 12
-const FS_REV := 11
-const FS_CUM := 10
-const SQ := 11.0
-const SQ_STEP := 15.0
-const PAD := 5.0
-const GAP := 2.0
-const MARGIN_X := 10.0
-const MARGIN_BOTTOM := 8.0
+
+const FS_HEAD = 12
+const FS_REV = 11
+const FS_CUM = 10
+const SQ = 11.0
+const SQ_STEP = 15.0
+const PAD = 5.0
+const GAP = 2.0
+const MARGIN_X = 10.0
+const MARGIN_BOTTOM = 8.0
+
 
 func paint(ci: CanvasItem) -> void:
-	var vs := get_viewport().get_visible_rect().size
-	var rev_h := (SQ + 2.0) if hud_reveal_squares else float(FS_REV)
-	var total := float(FS_HEAD) + GAP + rev_h + GAP + float(FS_CUM)
+	var vs = get_viewport().get_visible_rect().size
+	var rev_h = (SQ + 2.0) if hud_reveal_squares else float(FS_REV)
+	var total = float(FS_HEAD) + GAP + rev_h + GAP + float(FS_CUM)
 
-	# 内容宽度：取三行里最宽的一行
-	var w_head := _text_w(hud_head, FS_HEAD)
-	var w_rev := 0.0
+	var w_head = _text_w(hud_head, FS_HEAD)
+	var w_rev = 0.0
 	if hud_reveal_squares and hud_sq.size() > 0:
 		w_rev = float(hud_sq.size()) * SQ_STEP
 		if hud_reveal_suffix != "":
 			w_rev += 8.0 + _text_w(hud_reveal_suffix, FS_REV)
 	elif hud_reveal_text != "":
 		w_rev = _text_w(hud_reveal_text, FS_REV)
-	var w_cum := _text_w(hud_cum, FS_CUM)
-	var w := max(max(w_head, w_rev), w_cum)
+	var w_cum = _text_w(hud_cum, FS_CUM)
+	var w = max(max(w_head, w_rev), w_cum)
 
-	var x := MARGIN_X + PAD
-	var top := vs.y - MARGIN_BOTTOM - PAD - total
+	var x = MARGIN_X + PAD
+	var top = vs.y - MARGIN_BOTTOM - PAD - total
 
-	# 半透明底板，贴内容大小
 	ci.draw_rect(Rect2(x - PAD, top - PAD, w + PAD * 2.0, total + PAD * 2.0), Color(0.0, 0.0, 0.0, 0.24), true)
 
-	var y := top + float(FS_HEAD)
+	var y = top + float(FS_HEAD)
 	_draw_text(ci, Vector2(x, y), hud_head, FS_HEAD, Color(0.93, 0.93, 0.88))
 	y += GAP
 
 	if hud_reveal_squares and hud_sq.size() > 0:
-		var used := _draw_squares(ci, Vector2(x, y + 1.0), hud_sq)
+		var used = _draw_squares(ci, Vector2(x, y + 1.0), hud_sq)
 		if hud_reveal_suffix != "":
 			_draw_text(ci, Vector2(x + used + 8.0, y + SQ), hud_reveal_suffix, FS_REV, Color(0.80, 0.85, 0.95))
 		y += SQ + 2.0
@@ -779,165 +739,88 @@ func paint(ci: CanvasItem) -> void:
 	if hud_toast != "":
 		_draw_text_center(ci, 30.0, hud_toast, 13, Color(1.0, 0.86, 0.55))
 
-# 方块：实心=LIVE，空心=BLANK，第一个带外框=下一发
+
 func _draw_squares(ci: CanvasItem, pos: Vector2, arr: Array) -> float:
-	var s := SQ
-	var step := SQ_STEP
+	var s = SQ
+	var step = SQ_STEP
 	for i in range(arr.size()):
-		var x := pos.x + float(i) * step
-		var t := str(arr[i])
+		var x = pos.x + float(i) * step
+		var t = str(arr[i])
 		if t == "live":
 			ci.draw_rect(Rect2(x, pos.y, s, s), Color(0.55, 0.95, 0.50), true)
 			ci.draw_rect(Rect2(x, pos.y, s, s), Color(0.85, 1.0, 0.82, 0.9), false, 1.0)
 		elif t == "blank":
 			ci.draw_rect(Rect2(x, pos.y, s, s), Color(0.85, 0.94, 0.85), false, 1.4)
 		else:
-			# 未知：暗色边框 + 中间一个点
 			ci.draw_rect(Rect2(x, pos.y, s, s), Color(0.55, 0.55, 0.55), false, 1.0)
 			ci.draw_rect(Rect2(x + s * 0.42, pos.y + s * 0.42, s * 0.16, s * 0.16), Color(0.60, 0.60, 0.60), true)
 		if i == 0:
 			ci.draw_rect(Rect2(x - 3.0, pos.y - 3.0, s + 6.0, s + 6.0), Color(1.0, 0.86, 0.42), false, 1.4)
 	return float(arr.size()) * step
 
-# ---------------- 对象定位 ----------------
-func _script_path(n: Node) -> String:
-	var s = n.get_script()
-	if s == null:
-		return ""
-	return str(s.resource_path)
 
-func _find_rm(n: Node) -> Node:
-	if n == null:
-		return null
-	if _script_path(n).get_file() == "RoundManager.gd":
-		return n
-	for c in n.get_children():
-		var r := _find_rm(c)
-		if r != null:
-			return r
-	return null
-
-func _find_script(n: Node, suffix: String) -> Node:
-	if n == null:
-		return null
-	if _script_path(n).ends_with(suffix):
-		return n
-	var stack := []
-	for c in n.get_children():
-		stack.append(c)
-	while stack.size() > 0:
-		var cur: Node = stack.pop_back()
-		if _script_path(cur).ends_with(suffix):
-			return cur
-		for c in cur.get_children():
-			stack.append(c)
-	return null
-
-func _has_mp(n: Node) -> bool:
-	return _find_script(n, "MP_GameStateManager.gd") != null
-
-# 按文件名片段找节点（结构自检用，比 _find_script 宽松）
-func _find_script_part(n: Node, part: String) -> Node:
-	if n == null:
-		return null
-	var sp := _script_path(n)
-	if sp != "" and sp.contains(part):
-		return n
-	for c in n.get_children():
-		var r := _find_script_part(c, part)
-		if r != null:
-			return r
-	return null
-
-func _has_field(n: Node, f: String) -> bool:
-	if n == null or not is_instance_valid(n):
-		return false
-	return n.get(f) != null
-
-# 每 2 秒扫一次：游戏对象还在、但我们认识的字段没了 —— 说明游戏更新改了内部结构
-# 连续 3 次判定才报警，避免场景切换的中间态误报
+# ---------------- 结构自检 ----------------
 func _probe_structure() -> void:
-	if ver_broken or get_tree() == null:
+	if ver_broken or get_tree() == null or api == null:
 		return
 	if _now() < struct_probe_cd:
 		return
 	struct_probe_cd = _now() + 2.0
-	var root := get_tree().root
-	var reason := ""
-	var sp := _find_script(root, "ShellSpawner.gd")
-	var mp := _find_script(root, "MP_GameStateManager.gd")
-	if sp != null and not _has_field(sp, "sequenceArray"):
+	var reason = ""
+	if api.is_multiplayer() and not api.feature("mp_read"):
+		reason = "multiplayer sequence data missing"
+	elif api.ready() and not api.is_multiplayer() and not api.feature("shell"):
 		reason = "ShellSpawner.sequenceArray missing"
-	elif mp != null and not _has_field(mp, "MAIN_active_sequence_dict"):
-		reason = "MP_GameStateManager.MAIN_active_sequence_dict missing"
-	elif sp == null and mp == null:
-		var beacon := _find_script_part(root, "RoundManager")
-		if beacon != null:
-			reason = "RoundManager unusable: " + _script_path(beacon).get_file()
 	if reason == "":
 		struct_strikes = 0
 		return
 	struct_strikes += 1
-	_dbg("structure probe strike %d: %s" % [struct_strikes, reason])
+	_log("structure probe strike %d: %s" % [struct_strikes, reason])
 	if struct_strikes >= 3:
 		_mark_unsupported(reason)
+
 
 func _mark_unsupported(reason: String) -> void:
 	if ver_broken:
 		return
 	ver_broken = true
 	ver_broken_reason = reason
-	print("[ShellHUD] UNSUPPORTED structure: ", reason, " (built for game ", TESTED_GAME, ", mod ", MOD_VERSION, ")")
-	_dbg("UNSUPPORTED structure: %s | engine=%s mod=%s tested_game=%s" % [reason, _engine_str(), MOD_VERSION, TESTED_GAME])
+	_log("UNSUPPORTED structure: %s (built for %s)" % [reason, TESTED_GAME])
 	_toast(str(L.get("unsup", MP_UNSUP["EN"])) % TESTED_GAME, 8.0)
 
-func _attach() -> void:
-	var root := get_tree().root
 
-	# 多人对局：完全不同的数据源，先判断再走单机路径
-	var g := _find_script(root, "MP_GameStateManager.gd")
-	var m := _find_script(root, "MP_RoundManager.gd")
-	if g != null and m != null:
-		_attach_mp(g, m)
+# ---------------- 状态切换 ----------------
+func _enter_mode() -> void:
+	var mp: bool = api != null and api.is_multiplayer()
+	if mp:
+		_enter_mp()
 		return
-
-	gs = null
+	mp_mode = false
 	mp_ready = false
 	mp_order = false
-	mp_mode = false
-
-	rm = _find_rm(root)
-	if rm == null:
-		return
-	spawner = rm.get("shellSpawner")
-	if spawner != null and not _has_field(spawner, "sequenceArray"):
-		_mark_unsupported("ShellSpawner.sequenceArray missing")
-	pd = rm.get("playerData")
-	ejects.clear()
-	var ej = rm.get("ejectManagers")
-	if ej is Array:
-		for e in ej:
-			if e is Node and is_instance_valid(e):
-				ejects.append(e)
+	mp_health.clear()
+	mp_items.clear()
+	mp_item_nodes.clear()
+	mp_props.clear()
+	mp_sig = ""
+	mp_outcome = -1
+	mp_round_idx = -99
+	mp_last_shell = ""
+	mp_known = []
+	mp_beer_pending = 0.0
+	mp_host_seq = []
 	prev_seq = []
-	prev_hp = int(rm.get("health_player"))
-	prev_hd = int(rm.get("health_opponent"))
-	prev_beer_ml = int(pd.get("stat_beerDrank")) if pd != null and pd.get("stat_beerDrank") != null else 0
+	prev_hp = api.hp(api.SIDE_PLAYER)
+	prev_hd = api.hp(api.SIDE_DEALER)
+	prev_beer_ml = api.beer_drank()
 	_reset_cum()
-	print("[ShellHUD] attached, multiplayer=false")
-	_dbg("attach sp ejectManagers=%d" % ejects.size())
+	_log("attached, multiplayer=false")
 
-func _attach_mp(g: Node, m: Node) -> void:
-	gs = g
-	rm = m
-	if not _has_field(g, "MAIN_active_sequence_dict"):
-		_mark_unsupported("MP_GameStateManager.MAIN_active_sequence_dict missing")
+
+func _enter_mp() -> void:
 	mp_mode = true
 	mp_order = false
 	mp_ready = false
-	spawner = null
-	pd = null
-	ejects.clear()
 	mp_sig = ""
 	mp_outcome = -1
 	mp_health.clear()
@@ -952,20 +835,8 @@ func _attach_mp(g: Node, m: Node) -> void:
 	mp_host_seq = []
 	prev_seq = []
 	was_in_match = false
-	print("[ShellHUD] attached, multiplayer=true")
-	_dbg("attach mp seq_hidden=%s" % str(mp_order))
+	_log("attached, multiplayer=true")
 
-func _detach() -> void:
-	rm = null
-	spawner = null
-	pd = null
-	ejects.clear()
-	prev_seq = []
-	gs = null
-	mp_mode = false
-	mp_ready = false
-	mp_order = false
-	mp_props.clear()
 
 func _reset_cum() -> void:
 	cum_live = 0
@@ -977,50 +848,34 @@ func _reset_cum() -> void:
 	b_uses = 3
 	reveal_until = 0.0
 
+
 # ---------------- 主循环 ----------------
 func _process(delta: float) -> void:
-	if get_tree() == null:
+	if get_tree() == null or api == null:
 		return
 
 	_sync_lang()
 
-	var mm := int(Input.get_mouse_mode())
-	if mm != last_mouse_mode:
-		_dbg("mouse_mode %d  shape %d" % [mm, int(Input.get_current_cursor_shape())])
-		last_mouse_mode = mm
-
-	var scene := get_tree().current_scene
-	if scene != last_scene:
-		last_scene = scene
-		_detach()
-		scan_timer = 0.0
-
-	if rm == null or not is_instance_valid(rm):
-		scan_timer -= delta
-		if scan_timer <= 0.0:
-			scan_timer = 0.5
-			_attach()
-		if rm == null:
-			_probe_structure()
+	var now_attached: bool = api.ready() or api.is_multiplayer()
+	if now_attached != _was_attached:
+		_was_attached = now_attached
+		if now_attached:
+			_enter_mode()
+		else:
+			_enter_mp_clear()
 			_set_visible(false)
-			return
 
-	if mp_mode:
+	if not now_attached:
+		_probe_structure()
+		_set_visible(false)
+		return
+
+	if api.is_multiplayer():
 		_mp_frame(delta)
 		return
 
-	if spawner == null or not is_instance_valid(spawner) or pd == null or not is_instance_valid(pd):
-		# 单机的 RoundManager 在、但 shellSpawner / playerData 读不到：结构变了
-		if rm != null and is_instance_valid(rm) and not ver_broken and _now() >= struct_probe_cd:
-			struct_probe_cd = _now() + 2.0
-			var miss := "shellSpawner"
-			if spawner != null:
-				miss = "playerData"
-			struct_strikes += 1
-			_dbg("structure probe strike %d: RoundManager.%s missing" % [struct_strikes, miss])
-			if struct_strikes >= 3:
-				_mark_unsupported("RoundManager.%s missing" % miss)
-		_detach()
+	if not api.feature("shell"):
+		_probe_structure()
 		_set_visible(false)
 		return
 
@@ -1031,40 +886,37 @@ func _process(delta: float) -> void:
 	diag_timer -= delta
 	if diag_timer <= 0.0:
 		diag_timer = 2.0
-		var sn := "-"
+		var sn = "-"
 		if get_tree().current_scene != null:
 			sn = str(get_tree().current_scene.name)
-		var sq := spawner.get("sequenceArray")
-		var sqn := 0
-		if sq != null and sq is Array:
-			sqn = sq.size()
-		_dbg("diag scene=%s hp=%d hd=%d seq=%d mm=%d shape=%d hudvis=%s" % [
-			sn, int(rm.get("health_player")), int(rm.get("health_opponent")),
-			sqn, int(Input.get_mouse_mode()), int(Input.get_current_cursor_shape()),
-			str(layer.visible if layer != null else false)
-		])
+		_log("diag scene=%s hp=%d hd=%d seq=%d hudvis=%s" % [
+			sn, api.hp(api.SIDE_PLAYER), api.hp(api.SIDE_DEALER), api.shell_count(),
+			str(layer.visible if layer != null else false)])
 
-# ---------------- 多人模式：数据采集 ----------------
+
+func _enter_mp_clear() -> void:
+	mp_mode = false
+	mp_ready = false
+	mp_order = false
+	mp_props.clear()
+	was_in_match = false
+
+
+# ---------------- 多人 ----------------
 func _mp_frame(delta: float) -> void:
-	if gs == null or not is_instance_valid(gs):
-		_detach()
-		_set_visible(false)
-		return
-
-	var d = gs.get("MAIN_active_sequence_dict")
-	if not (d is Dictionary) or d.is_empty() or not d.has("sequence_visible"):
+	if not api.mp_active():
 		mp_ready = false
 		was_in_match = false
 		_set_visible(false)
 		return
-	var vis = d["sequence_visible"]
-	if not (vis is Array) or vis.size() == 0:
+	var vis = api.mp_sequence_visible()
+	if vis.size() == 0:
 		mp_ready = false
 		was_in_match = false
 		_set_visible(false)
 		return
 
-	var sig := str(vis)
+	var sig = str(vis)
 	if sig != mp_sig:
 		mp_sig = sig
 		_mp_new_round(vis)
@@ -1074,24 +926,18 @@ func _mp_frame(delta: float) -> void:
 	_mp_collect(delta)
 	_refresh_ui_mp()
 
+
 func _mp_props_refresh(delta: float) -> Array:
 	mp_props_cd -= delta
 	if mp_props_cd <= 0.0 or mp_props.size() == 0:
 		mp_props_cd = 0.5
-		var arr := []
-		var ih = gs.get("instance_handler")
-		if ih != null and is_instance_valid(ih):
-			var pa = ih.get("instance_property_array")
-			if pa is Array:
-				for p in pa:
-					if p is Node and is_instance_valid(p):
-						arr.append(p)
-		mp_props = arr
+		mp_props = api.mp_props()
 	return mp_props
 
+
 func _mp_new_round(vis: Array) -> void:
-	var live := 0
-	var blank := 0
+	var live = 0
+	var blank = 0
 	for s in vis:
 		if str(s) == "live":
 			live += 1
@@ -1104,55 +950,48 @@ func _mp_new_round(vis: Array) -> void:
 	for i in range(vis.size()):
 		mp_known.append("")
 	mp_host_seq = []
-	var oi = gs.get("MAIN_sequence_length_on_outcome")
-	mp_outcome = int(oi) if oi != null else -1
-	mp_last_shell = str(gs.get("MAIN_shooter_shell"))
+	mp_outcome = api.mp_length_on_outcome()
+	mp_last_shell = api.mp_shooter_shell()
 	mp_health.clear()
 	mp_items.clear()
-	var ri = gs.get("MAIN_active_round_index")
-	var ridx := int(ri) if ri != null else -1
-	# 第 0 回合装填 = 新的一场对局，累计清零
+	var ridx = api.mp_round_index()
 	if ridx == 0 and ridx != mp_round_idx:
 		_reset_cum()
 	mp_round_idx = ridx
 	for p in _mp_props_refresh(1.0):
-		var sk := int(p.get("socket_number"))
-		var h = p.get("health_current")
-		mp_health[sk] = int(h) if h != null else 0
-		var u = p.get("stat_number_of_items_used")
-		mp_items[sk] = int(u) if u != null else 0
-	_dbg("mp round %d seq=%d live=%d blank=%d" % [ridx, vis.size(), live, blank])
+		var st = api.mp_prop_state(p)
+		var sk = int(st.get("socket", -1))
+		mp_health[sk] = int(st.get("hp", 0))
+		mp_items[sk] = int(st.get("items_used", 0))
+	_log("mp round %d seq=%d live=%d blank=%d" % [ridx, vis.size(), live, blank])
+
 
 func _mp_collect(delta: float) -> void:
-	var props := _mp_props_refresh(delta)
-	var d = gs.get("MAIN_active_sequence_dict")
-	var inh = d.get("sequence_in_shotgun") if d is Dictionary and d.has("sequence_in_shotgun") else null
-	var is_host: bool = (inh is Array) and inh.size() > 0
+	var props = _mp_props_refresh(delta)
+	var inh = api.mp_sequence_in_shotgun()
+	var is_host: bool = inh.size() > 0
 
-	# ---- 道具事件必须先扫：房主要先知道"这一发是被啤酒退掉的" ----
 	for p in props:
-		var sk := int(p.get("socket_number"))
-		var u = p.get("stat_number_of_items_used")
-		var used := int(u) if u != null else 0
-		var prev_n := int(mp_items.get(sk, used))
+		var st = api.mp_prop_state(p)
+		var sk = int(st.get("socket", -1))
+		var used = int(st.get("items_used", 0))
+		var prev_n = int(mp_items.get(sk, used))
 		mp_items[sk] = used
 		if used <= prev_n:
 			continue
-		var iid := _mp_item_id(p, sk)
-		var s0 := str(gs.get("MAIN_shell_to_eject"))
+		var kind = api.mp_item_kind(p)
+		var s0 = api.mp_shell_to_eject()
 		if is_host:
-			# 房主：弹序直接读，只有"啤酒"需要单独标记，否则会被算成射击
-			if iid == 5:
+			# 房主：弹序直接读，只有啤酒需要单独标记，否则会被算成射击
+			if kind == "beer":
 				mp_beer_pending = _now() + 1.5
 				cum_beer += 1
-				_dbg("mp host beer (pending shrink)")
+				_log("mp host beer (pending shrink)")
 		else:
-			# 客机：顺带把游戏公开过的弹位记下来
-			if iid == 2:
+			if kind == "magnifier":
 				_mp_know(0, s0)
-				_dbg("mp magnifier -> %s" % s0)
-			elif iid == 9:
-				_mp_know(0, _flip(s0))
+			elif kind == "inverter":
+				_mp_know(0, _flip_str(s0))
 				if s0 == "live":
 					mp_live -= 1
 					mp_blank += 1
@@ -1160,17 +999,12 @@ func _mp_collect(delta: float) -> void:
 					mp_live += 1
 					mp_blank -= 1
 				cum_inv += 1
-				_dbg("mp inverter (%s)" % s0)
-			elif iid == 5:
+			elif kind == "beer":
 				_mp_consume(s0, true)
-			elif iid == 6:
-				var pi = gs.get("MAIN_phone_verbal_index")
-				var ps := str(gs.get("MAIN_phone_verbal_shell"))
-				if pi != null:
-					_mp_know(int(pi) - 1, ps)
-					_dbg("mp phone idx=%s shell=%s" % [str(pi), ps])
+			elif kind == "phone":
+				var ph = api.mp_phone()
+				_mp_know(int(ph[0]) - 1, str(ph[1]))
 
-	# 房主：服务端手里就有真实弹序，直接照抄，和单机一致
 	if is_host:
 		var prev: Array = mp_host_seq
 		mp_order = true
@@ -1178,7 +1012,7 @@ func _mp_collect(delta: float) -> void:
 		v_live = 0
 		v_blank = 0
 		for s in inh:
-			var t := str(s)
+			var t = str(s)
 			v_seq.append(t)
 			if t == "live":
 				v_live += 1
@@ -1186,20 +1020,19 @@ func _mp_collect(delta: float) -> void:
 				v_blank += 1
 		v_total = v_seq.size()
 		if prev.size() > v_seq.size():
-			var beer := _now() <= mp_beer_pending
+			var beer = _now() <= mp_beer_pending
 			if beer:
 				mp_beer_pending = 0.0
 			for i in range(prev.size() - v_seq.size()):
 				if beer:
 					continue
-				var t2 := str(prev[i]) if i < prev.size() else "blank"
+				var t2 = str(prev[i]) if i < prev.size() else "blank"
 				if t2 == "live":
 					cum_live += 1
 				elif t2 == "blank":
 					cum_blank += 1
 		elif prev.size() == v_seq.size() and prev.size() > 0 and str(prev[0]) != str(v_seq[0]):
 			cum_inv += 1
-			_dbg("mp host inverter -> %s" % str(v_seq[0]))
 		mp_host_seq = v_seq.duplicate()
 		mp_live = v_live
 		mp_blank = v_blank
@@ -1207,14 +1040,10 @@ func _mp_collect(delta: float) -> void:
 		mp_order = false
 		mp_host_seq = []
 		v_seq = []
-
-		# 客机：游戏只发"已经打出去的是什么"，靠事件把数量一点点扣下来
-		# 双信号：长度锚点变化（MAIN_sequence_length_on_outcome）或这一发的类型变化
-		var oi = gs.get("MAIN_sequence_length_on_outcome")
-		var lo := int(oi) if oi != null else -1
-		var sh := str(gs.get("MAIN_shooter_shell"))
-		var lo_changed := lo != mp_outcome
-		var sh_changed := sh != mp_last_shell
+		var lo = api.mp_length_on_outcome()
+		var sh = api.mp_shooter_shell()
+		var lo_changed = lo != mp_outcome
+		var sh_changed = sh != mp_last_shell
 		if lo_changed or sh_changed:
 			mp_outcome = lo
 			mp_last_shell = sh
@@ -1225,43 +1054,42 @@ func _mp_collect(delta: float) -> void:
 		v_live = mp_live
 		v_blank = mp_blank
 		v_total = mp_live + mp_blank
-		# 已知弹位里明显跟计数冲突的（例如已经没实弹了却标着实弹）就地清掉
 		if mp_known.size() > 0:
 			if str(mp_known[0]) == "live" and mp_live <= 0:
 				mp_known[0] = ""
 			elif str(mp_known[0]) == "blank" and mp_blank <= 0:
 				mp_known[0] = ""
 
-	# 命中：按座位对比血量（房主/客机都适用）
 	for p in props:
-		var h = p.get("health_current")
-		if h == null:
+		var st2 = api.mp_prop_state(p)
+		var sk2 = int(st2.get("socket", -1))
+		var hpv = int(st2.get("hp", -1))
+		if hpv < 0:
 			continue
-		var sk2 := int(p.get("socket_number"))
-		var hp := int(h)
-		var ph := int(mp_health.get(sk2, hp))
-		if hp < ph:
+		var ph = int(mp_health.get(sk2, hpv))
+		if hpv < ph:
 			if sk2 == _mp_me_socket():
 				cum_you += 1
 			else:
 				cum_dealer += 1
-			_dbg("mp hit socket=%d %d -> %d" % [sk2, ph, hp])
-		mp_health[sk2] = hp
+		mp_health[sk2] = hpv
 
-func _flip(s: String) -> String:
+
+func _flip_str(s: String) -> String:
 	if s == "live":
 		return "blank"
 	if s == "blank":
 		return "live"
 	return ""
 
-# 记录"第 i 发是什么"，已有值不覆盖（先到先得，避免同帧多事件互相踩）
+
 func _mp_know(i: int, s: String) -> void:
 	if s != "live" and s != "blank":
 		return
 	if i < 0 or i >= mp_known.size():
 		return
 	mp_known[i] = s
+
 
 func _mp_consume(kind: String, beer: bool) -> void:
 	if kind != "live" and kind != "blank":
@@ -1272,7 +1100,6 @@ func _mp_consume(kind: String, beer: bool) -> void:
 		mp_live = max(0, mp_live - 1)
 	else:
 		mp_blank = max(0, mp_blank - 1)
-	# 消耗掉的是弹仓第一发，已知弹位整体左移
 	if mp_known.size() > 0:
 		mp_known.remove_at(0)
 	if beer:
@@ -1282,73 +1109,48 @@ func _mp_consume(kind: String, beer: bool) -> void:
 			cum_live += 1
 		else:
 			cum_blank += 1
-	_dbg("mp consume %s beer=%s -> %d/%d" % [kind, str(beer), mp_live, mp_blank])
+
 
 func _mp_me_socket() -> int:
 	for p in mp_props:
-		var a = p.get("is_active")
-		if a != null and bool(a):
-			return int(p.get("socket_number"))
+		var st = api.mp_prop_state(p)
+		if bool(st.get("active", false)):
+			return int(st.get("socket", -1))
 	return -1
 
-func _mp_item_id(p: Node, sk: int) -> int:
-	var n = mp_item_nodes.get(sk)
-	if n == null or not is_instance_valid(n):
-		n = _find_script(p, "MP_ItemInteraction.gd")
-		if n != null:
-			mp_item_nodes[sk] = n
-	if n == null:
-		return -1
-	var v = n.get("active_id")
-	if v == null:
-		return -1
-	return int(v)
 
 func _refresh_ui_mp() -> void:
 	_set_visible(true)
 	_build_hud()
 
-func _poll_shells() -> void:
-	var seq = spawner.get("sequenceArray")
-	if seq == null or not (seq is Array):
-		return
-	var n: int = seq.size()
 
-	# 消耗：长度减少
+# ---------------- 单机采集 ----------------
+func _poll_shells() -> void:
+	var seq = api.shell_types()
+	var n = seq.size()
+
 	if n < prev_seq.size():
-		var removed: int = prev_seq.size() - n
+		var removed = prev_seq.size() - n
 		for i in range(removed):
-			var t := "blank"
+			var t = "blank"
 			if i < prev_seq.size():
 				t = str(prev_seq[i])
 			_on_consumed(t)
 
-	# 逆变：长度不变但首元素类型变了
 	if n > 0 and prev_seq.size() == n and str(seq[0]) != str(prev_seq[0]):
 		cum_inv += 1
-		_dbg("inverter -> %s" % str(seq[0]))
+		_log("inverter -> " + str(seq[0]))
 
-	var copy := []
-	for s in seq:
-		copy.append(str(s))
-	prev_seq = copy
+	prev_seq = seq
+
 
 func _on_consumed(kind: String) -> void:
-	# 啤酒退膛判定
-	var is_beer := false
-	var via := ""
+	var is_beer = false
 	if _now() <= beer_pending_until:
 		is_beer = true
-		via = "stat_beerDrank"
 		beer_pending_until = 0.0
-	for e in ejects:
-		if is_instance_valid(e):
-			var an = e.get("animator")
-			if an != null and is_instance_valid(an):
-				var cur := str(an.get("current_animation"))
-				if cur == "eject shell beer":
-					is_beer = true
-					via = "anim"
+	if api.is_beer_eject():
+		is_beer = true
 
 	if is_beer:
 		cum_beer += 1
@@ -1357,39 +1159,34 @@ func _on_consumed(kind: String) -> void:
 			cum_live += 1
 		else:
 			cum_blank += 1
-	_dbg("consume kind=%s beer=%s via=%s" % [kind, str(is_beer), via])
+
 
 func _poll_health() -> void:
-	# 啤酒使用：stat_beerDrank 增加 330 时置 pending
-	if pd != null:
-		var bm = pd.get("stat_beerDrank")
-		if bm != null:
-			var cur := int(bm)
-			if cur > prev_beer_ml:
-				beer_pending_until = _now() + 8.0
-			prev_beer_ml = cur
+	var cur = api.beer_drank()
+	if cur > prev_beer_ml:
+		beer_pending_until = _now() + 8.0
+	prev_beer_ml = cur
 
-	var hp := int(rm.get("health_player"))
-	var hd := int(rm.get("health_opponent"))
+	var hp = api.hp(api.SIDE_PLAYER)
+	var hd = api.hp(api.SIDE_DEALER)
 	if prev_hp >= 0 and hp < prev_hp:
 		cum_you += 1
-		_dbg("you hit  hp %d -> %d" % [prev_hp, hp])
 	if prev_hd >= 0 and hd < prev_hd:
 		cum_dealer += 1
-		_dbg("dealer hit  hp %d -> %d" % [prev_hd, hd])
 	prev_hp = hp
 	prev_hd = hd
+
 
 # ---------------- 渲染 ----------------
 func _set_visible(v: bool) -> void:
 	if layer != null:
 		layer.visible = v and hud_enabled
 
-func _refresh_ui() -> void:
-	var hp := int(rm.get("health_player"))
-	var hd := int(rm.get("health_opponent"))
 
-	# 菜单/对局外：双方血量都为 0，隐藏 HUD
+func _refresh_ui() -> void:
+	var hp = api.hp(api.SIDE_PLAYER)
+	var hd = api.hp(api.SIDE_DEALER)
+
 	if hp <= 0 and hd <= 0:
 		was_in_match = false
 		_set_visible(false)
@@ -1397,43 +1194,40 @@ func _refresh_ui() -> void:
 	if not was_in_match:
 		was_in_match = true
 		_reset_cum()
-		_dbg("new match start")
+		_log("new match start")
 
 	_set_visible(true)
-	var seq = spawner.get("sequenceArray")
+	var seq = api.shell_types()
 	v_live = 0
 	v_blank = 0
-	v_total = 0
+	v_total = seq.size()
 	v_seq = []
-	if seq != null and seq is Array:
-		v_total = seq.size()
-		for s in seq:
-			var t := str(s)
-			v_seq.append(t)
-			if t == "live":
-				v_live += 1
-			elif t == "blank":
-				v_blank += 1
+	for s in seq:
+		var t = str(s)
+		v_seq.append(t)
+		if t == "live":
+			v_live += 1
+		elif t == "blank":
+			v_blank += 1
 	_build_hud()
 
+
 func _build_hud() -> void:
-	var live := v_live
-	var blank := v_blank
-	var total := v_total
+	var live = v_live
+	var blank = v_blank
+	var total = v_total
 	var seq: Array = v_seq
-	# 房主有真实弹序；客机只有"游戏公开过的弹位"，有就画出来（未知留 ?）
-	var order_ok := false
+	var order_ok = false
 	if mp_mode:
 		order_ok = mp_order or mp_known.size() > 0
 	else:
 		order_ok = seq.size() > 0
-	var eff := mode
+	var eff = mode
 	if not order_ok and (eff == Mode.NEXT or eff == Mode.FULL):
 		eff = Mode.PROB
 
-	var head := str(L["head"]) % [live, blank, total]
+	var head = str(L["head"]) % [live, blank, total]
 
-	# 揭示行
 	hud_reveal_text = ""
 	hud_reveal_suffix = ""
 	hud_reveal_squares = false
@@ -1448,8 +1242,7 @@ func _build_hud() -> void:
 				hud_reveal_text = str(L["empty_next"])
 		Mode.NEXT:
 			if mp_mode and not mp_order:
-				# 客机：只有游戏公开过的这一发才敢报
-				var k0 := str(mp_known[0]) if mp_known.size() > 0 else ""
+				var k0 = str(mp_known[0]) if mp_known.size() > 0 else ""
 				if k0 != "":
 					hud_reveal_text = str(L["next"]) % _shell_name(k0)
 				else:
@@ -1470,16 +1263,16 @@ func _build_hud() -> void:
 			if mp_mode and not mp_order:
 				if mp_known.size() > 0:
 					hud_reveal_squares = true
-					var kc := []
+					var kc = []
 					for i in range(mp_known.size()):
-						var kv := str(mp_known[i])
+						var kv = str(mp_known[i])
 						kc.append(kv if kv != "" else "?")
 					hud_sq = kc
 				else:
 					hud_reveal_text = str(L["empty_ord"])
 			elif total > 0:
 				hud_reveal_squares = true
-				var copy := []
+				var copy = []
 				for i in range(seq.size()):
 					copy.append(str(seq[i]))
 				hud_sq = copy
@@ -1496,10 +1289,8 @@ func _build_hud() -> void:
 		hud_reveal_text = str(L["empty_next"])
 
 	hud_head = head
-	var cum_fmt := str(L["cum_mp"] if mp_mode else L["cum"])
-	hud_cum = cum_fmt % [
-		cum_live, cum_blank, cum_you, cum_dealer, cum_inv, cum_beer
-	]
+	var cum_fmt = str(L["cum_mp"] if mp_mode else L["cum"])
+	hud_cum = cum_fmt % [cum_live, cum_blank, cum_you, cum_dealer, cum_inv, cum_beer]
 
 	if _now() <= toast_until:
 		hud_toast = toast_text
@@ -1509,6 +1300,7 @@ func _build_hud() -> void:
 	if canvas != null:
 		canvas.queue_redraw()
 
+
 func _shell_name(s: String) -> String:
 	if s == "live":
 		return str(L["l"])
@@ -1516,9 +1308,11 @@ func _shell_name(s: String) -> String:
 		return str(L["b"])
 	return "?"
 
+
 func _toast(msg: String, dur: float = 2.0) -> void:
 	toast_text = msg
 	toast_until = _now() + dur
+
 
 # ---------------- 输入 ----------------
 func _input(event: InputEvent) -> void:
@@ -1546,56 +1340,40 @@ func _input(event: InputEvent) -> void:
 		KEY_F5:
 			_rescue_cursor()
 
-func _find_cursor() -> void:
-	if cursor_tex != null and is_instance_valid(cursor_mgr):
-		return
-	var stack := [get_tree().root]
-	while stack.size() > 0:
-		var n: Node = stack.pop_back()
-		if _script_path(n).ends_with("CursorManager.gd"):
-			var t = n.get("cursor_point")
-			if t != null and t is Resource:
-				cursor_mgr = n
-				cursor_tex = t
-				_dbg("cursor mgr found: %s" % str(n.name))
-				return
-		for c in n.get_children():
-			stack.append(c)
 
 func _rescue_cursor() -> void:
-	_find_cursor()
-	if cursor_tex != null:
-		Input.set_custom_mouse_cursor(cursor_tex, Input.CURSOR_ARROW, Vector2(12, 0))
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	_dbg("cursor rescue applied, mgr=%s" % str(cursor_mgr != null))
+	var ok: bool = api.rescue_cursor() if api != null else false
+	_log("cursor rescue applied, ok=%s" % str(ok))
 	_toast(str(L["cursor"]), 1.2)
+
 
 func _toggle_hud() -> void:
 	hud_enabled = not hud_enabled
 	if layer != null:
 		layer.visible = hud_enabled and was_in_match
-	_dbg("hud_enabled=%s" % str(hud_enabled))
 	_toast(str(L["hudon"] if hud_enabled else L["hudoff"]), 1.2)
 
+
 func _cycle_mode() -> void:
-	var next := (mode + 1) % 4
+	var next = (mode + 1) % 4
 	_set_mode(next)
+
 
 func _set_mode(m: int) -> void:
 	mode = m
 	_save_cfg()
-	var hint := ""
+	var hint = ""
 	if mode == Mode.FULL:
 		hint = "　" + str(L["hint_full"])
 	elif mode == Mode.NEXT:
 		hint = "　" + str(L["hint_next"])
 	_toast(str(L["mode"]) % str(L["modes"][mode]) + hint, 2.4)
 
+
 func _use_peek() -> void:
 	if mode != Mode.NEXT:
 		return
 	if mp_mode and not mp_order:
-		# 客机不消耗次数：客机看到的就是游戏本身已经公开过的弹位
 		return
 	var seq: Array = v_seq
 	if seq.size() == 0:

@@ -8,3 +8,8 @@ last_session.json
 
 # 打包产物
 *.zip
+
+# Nexus 发布素材（描述、截图），不属于 mod 本体，不入库也不进发布包
+nexus/
+# 截图等与 mod 无关的目录
+screenshots/

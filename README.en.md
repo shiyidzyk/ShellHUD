@@ -1,7 +1,7 @@
 # ShellHUD — ammo stats & sequence reveal
 
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
-![Version](https://img.shields.io/badge/version-1.1.1-green)
+![Version](https://img.shields.io/badge/version-1.1.2-green)
 ![Requires](https://img.shields.io/badge/requires-ShellMods%20API%20v1-3A70FF)
 ![Game](https://img.shields.io/badge/Buckshot%20Roulette-2.2.0.6-lightgrey)
 
@@ -10,7 +10,7 @@ License: **GPL-3.0** · **Unofficial**, not affiliated with the game's developer
 
 [简体中文](README.md)　｜　English
 
-> This is a mod for the [ShellMods](https://github.com/shiyidzyk/ShellMods) framework and cannot be installed on its own. `mod.json` declares ShellMods API v1; the framework (ModCore 1.1.0+) has to load it.
+> This is a mod for the [ShellMods](https://github.com/shiyidzyk/ShellMods) framework and cannot be installed on its own. `mod.json` declares ShellMods API v1; the framework (ModCore 1.2.0+) has to load it.
 >
 > The standalone 1.0.0 that needs no framework is kept in the [`v1.0.0`](https://github.com/shiyidzyk/ShellHUD/tree/v1.0.0) tag and on [Nexus Mods](https://www.nexusmods.com/buckshotroulette/mods/16). **Do not install both** — you get two HUDs drawn on top of each other.
 
@@ -44,6 +44,8 @@ Multiplayer additionally uses `mp_read`, which is not listed in `requires`: it i
 
 If a required capability is missing, the mod is not loaded and the reason is written to `last_session.json`; loading is retried once the capability appears.
 
+The inverter counter relies on the framework's `item_count()`; only builds that provide it (v1.2.0 and later) can count by item quantity. On an older framework it falls back to the previous check (whether shell 0 flipped), where handcuffs or the hand saw — both reorder the chamber — could be miscounted as one inverter.
+
 ## Installation
 
 1. Install the framework first, following [ShellMods](https://github.com/shiyidzyk/ShellMods#readme) (run its `install.cmd`).
@@ -76,6 +78,8 @@ Buckshot Roulette_windows\
 **Cumulative line (always on)**
 
 `Fired live5/blank4`, `You hit 2`, `Dealer hit 1`, `Inverter 1`, `Beer 2`; in multiplayer "Dealer hit" reads "Opponent hit".
+
+The inverter counter increments when the player's inverter count drops by one. Actions that only reorder the chamber, such as handcuffs or the hand saw, no longer count.
 
 **Language and font**: follows the game's current language live, no restart; covers the 15 languages the game ships, unknown locales fall back to English.
 

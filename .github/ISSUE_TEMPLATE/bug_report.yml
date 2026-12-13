@@ -79,7 +79,7 @@ body:
       label: 日志
       description: 打开 `_shellmods\modcore.log`（或管理器里的「日志」卡片），把**末尾 30 行左右**粘贴到这里。带 `[shellhud]` 的那些行最有用；如果有 `UNSUPPORTED structure` 或「加载失败」，务必一并贴上。
       render: text
-      placeholder: "19:20:44 | shellhud | loaded v1.1.1 | engine 4.1.1-stable (custom_build) | tested game 2.2.0.6 ..."
+      placeholder: "19:20:44 | shellhud | loaded v1.1.2 | engine 4.1.1-stable (custom_build) | tested game 2.2.0.6 ..."
     validations:
       required: true
 

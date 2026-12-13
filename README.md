@@ -1,7 +1,7 @@
 # ShellHUD — 弹仓统计与顺序揭示
 
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
-![Version](https://img.shields.io/badge/version-1.1.1-green)
+![Version](https://img.shields.io/badge/version-1.1.2-green)
 ![Requires](https://img.shields.io/badge/requires-ShellMods%20API%20v1-3A70FF)
 ![Game](https://img.shields.io/badge/Buckshot%20Roulette-2.2.0.6-lightgrey)
 
@@ -10,7 +10,7 @@
 
 简体中文　｜　[English](README.en.md)
 
-> 这是 [ShellMods](https://github.com/shiyidzyk/ShellMods) 框架下的 mod，不能单独安装。`mod.json` 声明 ShellMods API v1，需由框架（ModCore 1.1.0+）加载才会出现在游戏里。
+> 这是 [ShellMods](https://github.com/shiyidzyk/ShellMods) 框架下的 mod，不能单独安装。`mod.json` 声明 ShellMods API v1，需由框架（ModCore 1.2.0+）加载才会出现在游戏里。
 >
 > 不依赖框架的 1.0.0 独立版仍在 [`v1.0.0`](https://github.com/shiyidzyk/ShellHUD/tree/v1.0.0) tag 与 [Nexus Mods](https://www.nexusmods.com/buckshotroulette/mods/16)。**两版不要同时安装**，会叠出两份 HUD。
 
@@ -44,6 +44,8 @@
 
 缺任一必需能力时，mod 不会被加载，`last_session.json` 中会写明原因；能力之后出现会自动重试。
 
+「逆变」计数依赖框架的 `item_count()`：只有带这个方法的构建（v1.2.0 及以后）才能按道具数量判断。旧框架上会自动退回「弹仓第 0 发是否翻转」的判定，手铐、手锯这类会重排弹仓的操作可能被误计为一次逆变。
+
 ## 安装
 
 1. 先按 [ShellMods](https://github.com/shiyidzyk/ShellMods#readme) 的说明装好框架（跑它的 `install.cmd`）。
@@ -76,6 +78,8 @@ Buckshot Roulette_windows\
 **累计行（常显）**
 
 `已打 实5/空4`、`你挨 2`、`恶魔挨 1`、`逆变 1`、`啤酒 2`；多人对局中「恶魔挨」显示为「对手挨」。
+
+「逆变」按玩家侧逆变器的数量减少计数：每少一个 `+1`。手铐、手锯这类会重排弹仓的操作不再计入。
 
 **语言与字体**：跟随游戏当前语言实时切换，无需重启；覆盖游戏使用的 15 种语言，未识别的语言按英文显示。
 
